@@ -16,3 +16,4 @@ __pycache__/
 .venv/
 tools/build.log
 tools/build-errors.json
+tools/gradle-*.log
