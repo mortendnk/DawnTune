@@ -109,7 +109,18 @@ Referenzen liegen in `./ref` (nicht im Build, per `.gitignore` ausgeschlossen). 
 
 ### M7 – Abschluss
 - [x] README: Start Desktop (dev, build, PWA) und APK-Installation, APK-Build, Keystore, DB-Neubau
-- [ ] Akzeptanzkriterien Abschnitt 9 abhaken
+- [x] Eigene Icons (PWA-PNGs, Favicon, Android-Launcher adaptiv, Splash) aus `tools/make-icons.mjs`
+- [x] Global Gain im Infobereich (§3), Formfaktor-Chip „Over-Ear“ (§4), Suchranking für Kurzeingaben (Treffer ohne Leerzeichen > Tippfehler, verbreitete Modelle leicht bevorzugt)
+- Akzeptanzkriterien Abschnitt 9:
+  - [x] Kaltstart → Profil aktiv: Auto-Connect, Suche fokussiert, 2–4 Buchstaben + Enter, Auto-Send (Mock geprüft; „hd65“ → HD 650, „dt 7“ → DT 770 Pro, „aria“ → Moondrop Aria)
+  - [x] Read-back nach jedem Write: Register + 20 Koeffizientenbytes verglichen (Q8.8-genau)
+  - [x] Allowlist vor jedem sendReport (TS + Kotlin), Unit-Tests mit verbotenen Frames
+  - [x] Golden-Tests byte-genau gegen Contours Mitschnitte
+  - [x] Profil-DB vollständig (8851), „dt 700“ → DT 700 Pro X mit 3 Varianten
+  - [x] Target-CSV-Import → 8-Band-Fit in 14 ms
+  - [x] Mock-Modus, Debug-Panel mit TX/RX-Hexlog
+  - [~] Android: Einstecken öffnet die App (Intent-Filter umgesetzt, **am Gerät ungeprüft**), gleiche Frames (gemeinsamer Codec + Vektoren), `assembleRelease` baut
+  - [ ] Am echten Dawn Pro 2: T1–T4 stehen aus
 
 ---
 

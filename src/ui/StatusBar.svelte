@@ -26,7 +26,10 @@
       <span class="dot {app.sync}" title={syncText}></span>
       <span>{connection.kind === 'mock' ? 'Mock' : 'Dawn Pro 2'}</span>
       {#if connection.firmware}<span class="muted wide">FW {connection.firmware}</span>{/if}
-      {#if connection.snapshot}<span class="muted wide">EQ {connection.snapshot.index}</span>{/if}
+      {#if connection.snapshot}
+        <span class="muted wide" title="Aktiver EQ-Index (7/9 = Custom-PEQ)">EQ {connection.snapshot.index}</span>
+        <span class="muted wide" title="Global Gain des Geräts (nur lesbar)">Global {(connection.snapshot.globalGainRaw / 256).toFixed(1)} dB</span>
+      {/if}
       <span class="sync {app.sync}">{syncText}</span>
     {:else if connection.status === 'connecting'}
       <span class="muted">verbinde …</span>

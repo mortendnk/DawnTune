@@ -8,12 +8,15 @@ import type { FormFactor } from './types';
 export interface Searchable {
   display: string;
   form: FormFactor;
+  /** Anzahl Messquellen; verbreitete Modelle werden leicht bevorzugt. */
+  profiles?: readonly unknown[];
 }
 
 interface Prepared<T> {
   item: T;
   words: string[];
   compact: string;
+  bonus: number;
 }
 
 const norm = (s: string) =>
@@ -46,7 +49,7 @@ export class SearchIndex<T extends Searchable> {
   constructor(items: readonly T[]) {
     this.items = items.map((item) => {
       const n = norm(item.display);
-      return { item, words: n.split(' '), compact: n.replace(/ /g, '') };
+      return { item, words: n.split(' '), compact: n.replace(/ /g, ''), bonus: 0.4 * Math.log2(item.profiles?.length ?? 1) };
     });
   }
 
@@ -63,7 +66,9 @@ export class SearchIndex<T extends Searchable> {
         if (d <= max) best = Math.max(best, d === 1 ? 5 : 3);
       }
     }
-    if (best === 0 && tok.length >= 2 && p.compact.includes(tok)) best = 4;
+    // Exakter Treffer ohne Leerzeichen („hd65“ in „hd650“) schlägt Tippfehler-Treffer, aber nicht ganze Wörter
+    if (best < 8 && tok.length >= 3 && p.compact.includes(tok)) best = Math.max(best, 8);
+    else if (best === 0 && tok.length >= 2 && p.compact.includes(tok)) best = 4;
     return best;
   }
 
@@ -89,6 +94,7 @@ export class SearchIndex<T extends Searchable> {
       if (p.compact.startsWith(qCompact)) s += 3;
       // kürzere Namen leicht bevorzugen (Grundmodell vor Sondervarianten)
       s -= p.words.length * 0.05;
+      s += p.bonus;
       scored.push({ p, s });
     }
     scored.sort((a, b) => b.s - a.s || a.p.item.display.localeCompare(b.p.item.display));

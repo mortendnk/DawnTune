@@ -3,6 +3,7 @@
   import { app } from '../app/state.svelte';
   import { FreqGrid, responseDb } from '../core/dsp';
   import { loadIndex, loadTargetList, type ModelEntry } from '../db/db';
+  import { FORM_LABEL } from '../db/search';
   import { importText, type ImportResult } from '../io/import';
 
   let targets = $state<{ id: string; name: string }[]>([]);
@@ -105,7 +106,7 @@
 <section class="panel">
   <div class="title">
     <h2>{app.current.name || 'Kein Profil'}</h2>
-    {#if app.current.label}<span class="chip">{app.current.label} · {model?.form ?? ''}</span>{/if}
+    {#if app.current.label}<span class="chip">{app.current.label}{model ? ` · ${FORM_LABEL[model.form]}` : ''}</span>{/if}
     {#if app.current.approx}<span class="chip warn" title="crinacle-Rohdaten fehlen in AutoEq; Messung aus der EQ-Kurve rekonstruiert">Messung genähert</span>{/if}
     {#if app.current.origin === 'manual'}<span class="chip">bearbeitet</span>{/if}
   </div>
