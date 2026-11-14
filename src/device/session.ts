@@ -7,7 +7,7 @@
 import { requireSendable } from '../core/allowlist';
 import {
   bandFromRaw, bandQuery, CMD, compareReadback, globalGainQuery, indexQuery, parseBand, parseGainRaw, parseIndex, parseVersion,
-  planFor, preGainQuery, preGainRaw, replyMatches, versionQuery, writeSteps, type BandWrite, type Firmware, type RawBand,
+  planFor, preGainPayload, preGainQuery, preGainRaw, replyMatches, versionQuery, writeSteps, type BandWrite, type Firmware, type RawBand,
 } from '../core/codec';
 import { DAWN_PRO_2, PACING } from '../core/device';
 import type { Band } from '../core/types';
@@ -156,6 +156,35 @@ export class DawnSession {
     const plan = planFor(bands, preampDb);
     if (plan.issues.length) return Promise.reject(new RangeError(plan.issues.join('; ')));
     return this.writeBands(plan.bands, plan.preampDb);
+  }
+
+  /**
+   * Gerätetest T5 (TASK.md §8.3): NUR `01 23 02 lo hi`, kein Commit, kein `01 01 00`. Liest Pre-Gain davor und danach.
+   * Klärt, ob der Pre-Gain sofort wirkt und ob er ohne Flash-Save einen Replug überlebt. Nur auf EQ-Index 7/9.
+   */
+  writePreGainOnly(db: number): Promise<{ beforeRaw: number | null; afterRaw: number | null; sentRaw: number; index: number }> {
+    return this.run(async () => {
+      const sentRaw = preGainRaw(db);
+      const frame = preGainPayload(db);
+      requireSendable(DAWN_PRO_2.reportId, frame);
+      const index = parseIndex(await this.requestRetry(indexQuery()));
+      if (!DAWN_PRO_2.writableIndexes.includes(index)) {
+        throw new NotWritableError(`Gerät steht auf EQ-Index ${index} (Werkspreset). Nichts gesendet.`);
+      }
+      const readPre = async () => {
+        try { return parseGainRaw(await this.request(preGainQuery()), CMD.PRE_GAIN); } catch (e) {
+          hexlog.warn(`Pre-Gain nicht lesbar: ${(e as Error).message}`);
+          return null;
+        }
+      };
+      const beforeRaw = await readPre();
+      hexlog.info(`T5: Pre-Gain ${db} dB einzeln senden (ohne 01 01 00), vorher ${beforeRaw === null ? '?' : beforeRaw / 256} dB`);
+      await this.send(frame);
+      await this.sleep(PACING.gain);
+      const afterRaw = await readPre();
+      hexlog.info(`T5: Pre-Gain nach dem Senden ${afterRaw === null ? '?' : afterRaw / 256} dB (erwartet ${sentRaw / 256} dB)`);
+      return { beforeRaw, afterRaw, sentRaw, index };
+    });
   }
 
   /** Wie {@link write}, aber mit fertigen Bandframes (z. B. Byte-genaues Zurückschreiben eines Backups). */

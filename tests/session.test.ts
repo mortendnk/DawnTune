@@ -94,6 +94,21 @@ describe('DawnSession gegen Mock', () => {
     expect(c.preGainRaw).toBeNull();
   });
 
+  it('T5: Pre-Gain einzeln – genau ein Write-Frame 01 23, kein Save', async () => {
+    const { mock, session } = await setup({ preGainRaw: -512 });
+    const r = await session.writePreGainOnly(-6);
+    expect(r).toMatchObject({ beforeRaw: -512, afterRaw: -1536, sentRaw: -1536, index: 9 });
+    const writes = mock.sent.filter((p) => p[0] === 0x01);
+    expect(writes.map((p) => hex(p.slice(0, 5)))).toEqual(['01 23 02 00 fa']);
+    expect(mock.saves).toBe(0);
+  });
+
+  it('T5: auf Werkspreset nichts senden', async () => {
+    const { mock, session } = await setup({ index: 3 });
+    await expect(session.writePreGainOnly(-6)).rejects.toBeInstanceOf(NotWritableError);
+    expect(mock.sent.every((p) => p[0] === 0x80)).toBe(true);
+  });
+
   it('Timeout, wenn das Gerät nicht antwortet', async () => {
     const silent: HidTransport = {
       kind: 'mock', info: new MockTransport().info,

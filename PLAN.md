@@ -129,7 +129,7 @@ Referenzen liegen in `./ref` (nicht im Build, per `.gitignore` ausgeschlossen). 
 - [ ] T2 Vollständiger Read (Index, Bänder, Global Gain, Pre-Gain-Antwortlayout, Firmware) – nur lesen
 - [ ] T3 `80 0F 00` & alle Reads mit Custom-EQ an vs. aus (offener Punkt 2) – nur lesen
 - [ ] T4 Erster Write (Hub-Sequenz) + Read-back + Replug
-- [ ] T5 Pre-Gain live ohne `01 01 00`? (offener Punkt 3) – **neuer Write-Ablauf, vorher Rückfrage**
+- [ ] T5 Pre-Gain live ohne `01 01 00`? (offener Punkt 3) – Testbereich im Debug-Panel eingebaut (`DawnSession.writePreGainOnly`: nur `01 23 02 lo hi`, vorher/nachher `80 23 00`, nur auf Index 7/9), am Mock geprüft; wartet auf Durchführung am Gerät
 
 ## Risiken
 | Risiko | Gegenmaßnahme |

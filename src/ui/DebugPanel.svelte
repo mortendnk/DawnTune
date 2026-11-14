@@ -50,6 +50,28 @@
     }
   }
 
+  // ---- Gerätetest T5: wirkt ein einzelner Pre-Gain-Write ohne Flash-Save? -------------------------------------------
+  let t5Original = $state<number | null>(null);
+  let t5Log = $state<string[]>([]);
+  let t5Busy = $state(false);
+  const fmtDb = (raw: number | null) => (raw === null ? '?' : `${(raw / 256).toFixed(1)} dB`);
+
+  async function t5Send(db: number, label: string) {
+    const s = connection.session;
+    if (!s) return;
+    t5Busy = true;
+    try {
+      const r = await s.writePreGainOnly(db);
+      if (t5Original === null && r.beforeRaw !== null) t5Original = r.beforeRaw;
+      const ok = r.afterRaw === r.sentRaw;
+      t5Log = [...t5Log, `${label}: vorher ${fmtDb(r.beforeRaw)} → gesendet ${fmtDb(r.sentRaw)} → gelesen ${fmtDb(r.afterRaw)} ${ok ? '✓' : '✗'}`];
+    } catch (e) {
+      t5Log = [...t5Log, `${label}: ${(e as Error).message}`];
+    } finally {
+      t5Busy = false;
+    }
+  }
+
   const fmtQ = (b: Band) => b.q.toFixed(3);
 </script>
 
@@ -83,6 +105,24 @@
     {#if connection.error}<span class="err">{connection.error}</span>{/if}
     {#if mockResult}<span>{mockResult}</span>{/if}
   </div>
+
+  {#if connection.session}
+    <details class="t5">
+      <summary>Gerätetest T5: Pre-Gain einzeln (ohne Flash-Speichern)</summary>
+      <ol>
+        <li>Musik in normaler Lautstärke abspielen, Custom-EQ an (LED orange).</li>
+        <li><b>−6 dB senden</b>: wird es sofort hörbar leiser?</li>
+        <li><b>Ursprung zurück</b>: wieder wie vorher?</li>
+        <li>Optional: nochmal −6 dB senden, Dongle ab- und anstecken, oben <b>Lesen</b>: Pre-Gain noch −6 dB oder zurückgesetzt? Danach Ursprung zurück.</li>
+      </ol>
+      <p class="muted">Gesendet wird nur <code>01 23 02 lo hi</code> (kein <code>01 01 00</code>). Danach bitte das Log exportieren und mir mitteilen, was du gehört hast.</p>
+      <div class="actions">
+        <button disabled={t5Busy} onclick={() => t5Send(-6, '−6 dB')}>−6 dB senden</button>
+        <button disabled={t5Busy || t5Original === null} onclick={() => t5Send(t5Original! / 256, 'Ursprung')}>Ursprung zurück ({fmtDb(t5Original)})</button>
+      </div>
+      {#each t5Log as line, i (i)}<div class="t5line">{line}</div>{/each}
+    </details>
+  {/if}
 
   {#if connection.snapshot}
     <table>
@@ -137,6 +177,11 @@
   .pill.connected { background: color-mix(in srgb, var(--ok) 25%, transparent); }
   .pill.error, .pill.unsupported { background: color-mix(in srgb, var(--err) 25%, transparent); }
   .err { color: var(--err); }
+  .t5 { background: var(--surface); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .t5 summary { cursor: pointer; font-weight: 600; }
+  .t5 ol { margin: 8px 0; padding-left: 20px; }
+  .t5 p { margin: 6px 0; }
+  .t5line { font-family: ui-monospace, Consolas, monospace; font-size: 12px; margin-top: 4px; }
   table { border-collapse: collapse; font-size: 13px; }
   th, td { padding: 3px 10px; text-align: right; border-bottom: 1px solid var(--line); }
   th { color: var(--muted); font-weight: 500; }
