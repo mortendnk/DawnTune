@@ -144,7 +144,7 @@ Referenzen liegen in `./ref` (nicht im Build, per `.gitignore` ausgeschlossen). 
 - [x] Am Handy mit echtem Dongle (Nutzer, 14.11.2026): Erkennung, Suche, Auswahl und EQ funktionieren
 - [x] Reset-Funktion (Nutzerwunsch): EQ flach inkl. Preamp/Pegel mit Rückfrage und Undo; App-Daten löschen im Debug-Panel
 - [x] Web-Deploy für Proxmox-LXC: `npm run package:web` → Tarball mit `install.sh` (Caddy, HTTPS über interne CA, CA-Download, Cache-Header, Update-fähig, HTTP-Modus für vorhandenen Reverse-Proxy), `deploy/lxc/README.md`. Geprüft: Skriptsyntax, erzeugte Konfiguration beider Modi, Paket ausgeliefert → Service Worker aktiv, Offline-Suche bei gestopptem Server. **Nicht geprüft:** echter Lauf in einem LXC und mit Caddy (lokaler Caddy-Download wurde von der Berechtigungsprüfung abgelehnt); das Skript validiert die Konfiguration vor dem Ersetzen.
-- [x] `npm run deploy:pve -- <host>`: Paket bauen, per scp auf den PVE-Host, `pve-deploy.sh` legt Container `dawntune` an (Template, freie ID, Speicher automatisch) oder aktualisiert ihn. Geprüft: Syntax, Paketbau, Fehlerpfad bei unerreichbarem Host. Nicht geprüft: Lauf auf echtem PVE.
+- [x] `npm run deploy:pve -- <host>`: Paket bauen, per scp auf den PVE-Host, `pve-deploy.sh` legt Container `dawntune` an (nur mit `CREATE=1`; Template, freie ID, Speicher automatisch) oder aktualisiert ihn. Geprüft: Syntax, Paketbau, Fehlerpfad bei unerreichbarem Host, realer Proxmox-Host (HTTPS mit interner CA sowie HTTP-Modus hinter Nginx Proxy Manager mit gültigem Zertifikat). Ein Fehler im Deploy-Skript (umbenannter Hostname nicht erkannt + pipefail/SIGPIPE) hatte einen zweiten Container angelegt; Skript korrigiert (Neuanlage nur mit CREATE=1, ID gemerkt).
 - Version 1.0.1 (Android versionCode 2)
 
 ## Risiken

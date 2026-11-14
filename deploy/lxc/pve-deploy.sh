@@ -76,6 +76,6 @@ echo "    IP: $IP"
 
 echo "==> Installiere im Container"
 pct push "$CTID" "$PKG" /root/dawntune-web.tar.gz
-pct exec "$CTID" -- env \
+pct exec "$CTID" -- env LANG=C.UTF-8 LC_ALL=C.UTF-8 \
   DAWNTUNE_HOSTS="${DAWNTUNE_HOSTS:-}" DAWNTUNE_MODE="${DAWNTUNE_MODE:-https}" DAWNTUNE_PORT="${DAWNTUNE_PORT:-8080}" \
   bash -c 'set -e; cd /root && rm -rf dawntune-web && tar xzf dawntune-web.tar.gz && bash dawntune-web/install.sh'
