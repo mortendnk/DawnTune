@@ -61,11 +61,12 @@ Referenzen liegen in `./ref` (nicht im Build, per `.gitignore` ausgeschlossen). 
 - [ ] ~~Zusätzliche Vektoren aus Contours `:core:test`~~ – entfällt, die echten Mitschnitte decken Frames und Koeffizienten ab
 
 ### M3 – Transport & Session (c)
-- [ ] `HidTransport`-Interface `{ open(), send(reportId, payload), onReport(cb), close() }` + Adapter-Interface für spätere WalkPlay-Variante (nicht implementiert)
-- [ ] `WebHidTransport`: Filter VID 0x35D8, Name-/PID-Check, Logging von productName/productId/collections (Abschnitt 0), `getDevices()` + `connect`/`disconnect`-Events
-- [ ] `MockDevice`: simuliert Bänke 7/9 + Werkspreset, speichert Writes in aktive Bank (Verhalten Testgerät), Pre-/Global-Gain, Fehlerinjektion
-- [ ] `Session`: serialisierte Command-Queue, Request/Reply mit 1 s Timeout, Match `d[0]==0x80 && d[1]==CMD`, Pacing, Read-/Write-/Read-back-Ablauf, Index-Gate 7/9
-- [ ] Debug-Panel: TX/RX-Hexlog (Zeitstempel, Richtung, Report-ID, Klartext-Deutung), Export
+- [x] `HidTransport`-Interface `{ open(), send(reportId, payload), onReport(cb), close() }` + Adapter-Interface für spätere WalkPlay-Variante (nicht implementiert)
+- [x] `WebHidTransport`: Filter VID 0x35D8, Name-/PID-Check, Logging von productName/productId/collections (Abschnitt 0), `getDevices()` + `connect`/`disconnect`-Events
+- [x] `MockTransport`: simuliert Bänke 7/9 + Werkspreset, speichert Writes in aktive Bank (Verhalten Testgerät), Pre-/Global-Gain, Fehlerinjektion
+- [x] `DawnSession`: serialisierte Command-Queue, Request/Reply mit 1 s Timeout, Match `d[0]==0x80 && d[1]==CMD`, Pacing, Read-/Write-/Read-back-Ablauf, Index-Gate 7/9
+- [x] Debug-Panel: TX/RX-Hexlog (Zeitstempel, Richtung, Report-ID, Klartext-Deutung), Kopieren/Export, Bandtabelle; Test-Write nur im Mock
+- [x] Session-Tests gegen Mock (Hub-Reihenfolge, Werkspreset-Gate, Gerät speichert nicht, Backup byte-genau, Serialisierung, Timeout)
 
 ### M4 – Profil-Pipeline (d) – `tools/build-profiles.py`
 - [ ] AutoEq-Messungen + crinacle-`results`-CSVs einlesen, `name_index.tsv` für Hersteller/Modell/Formfaktor/Rig
