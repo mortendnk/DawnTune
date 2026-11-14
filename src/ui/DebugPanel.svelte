@@ -22,10 +22,14 @@
   const t0 = $derived(entries[0]?.t ?? 0);
 
   async function copy() {
-    await copyText(hexlog.exportText());
+    try { await copyText(hexlog.exportText()); } catch (e) { hexlog.warn(`Kopieren: ${(e as Error).message}`); }
   }
   async function download() {
-    await saveText(`dawntune-log-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`, hexlog.exportText());
+    try {
+      await saveText(`dawntune-log-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`, hexlog.exportText());
+    } catch (e) {
+      hexlog.warn(`Export abgebrochen: ${(e as Error).message}`);
+    }
   }
 
   /** Nur im Mock-Modus: Beispielprofil schreiben, um die Sequenz im Log zu sehen. */

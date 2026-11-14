@@ -143,7 +143,12 @@ class Connection {
       hexlog.info('Verbindungsaufbau läuft bereits – übersprungen');
       return this.connecting;
     }
-    this.connecting = this.doConnect(t).finally(() => { this.connecting = null; });
+    // Sperre spätestens nach 15 s lösen (z. B. offener Android-Berechtigungsdialog, hängendes open())
+    const timeout = new Promise<void>((resolve) => setTimeout(() => {
+      hexlog.warn('Verbindungsaufbau dauert zu lange – erneuter Versuch möglich');
+      resolve();
+    }, 15000));
+    this.connecting = Promise.race([this.doConnect(t), timeout]).finally(() => { this.connecting = null; });
     return this.connecting;
   }
 

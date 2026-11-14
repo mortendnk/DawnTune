@@ -133,7 +133,8 @@ class AppState {
       const preamp = s.preGainRaw !== null ? Math.max(PREAMP_MIN_UI, Math.min(0, Math.round((s.preGainRaw / 256 - this.settings.level) * 10) / 10)) : this.current.preamp;
       const same = registerKey(this.current.bands, null).split('|')[0] === this.deviceKey.split('|')[0];
       if (same) {
-        // Gespeichertes Profil passt zum Gerät → behalten (mit Name/Messung)
+        // Gespeichertes Profil passt zum Gerät → behalten (mit Name/Messung); offline geänderter Preamp/Pegel wird nachgesendet
+        if (this.unsent && this.settings.autoSend) this.scheduleSend();
       } else if (this.unsent) {
         // Nicht gesendete Arbeit (z. B. Import während Android-Pause, Offline-Auswahl) hat Vorrang vor dem Gerätezustand
         if (this.settings.autoSend) this.scheduleSend();
@@ -157,6 +158,8 @@ class AppState {
     const [regs, pre] = this.currentKey.split('|');
     const [dregs, dpre] = this.deviceKey.split('|');
     this.sync = regs === dregs && (dpre === '?' || pre === dpre) && !this.needsPersist ? 'synced' : 'dirty';
+    // Angezeigt = auf Gerät: nichts mehr ungesendet (auch nach No-op-Gesten wie einem Klick auf einen Bandpunkt)
+    if (this.sync === 'synced') this.unsent = false;
   }
 
   /** Nach einer Änderung: bei Auto-Send entprellt senden. */
@@ -393,6 +396,10 @@ class AppState {
   async refit(): Promise<void> {
     const c = this.current;
     if (!c.measurement || !c.target || !this.grid.length) return;
+    if (c.measurement.length !== this.grid.length || c.target.length !== this.grid.length) {
+      this.syncMessage = 'Messung/Target passen nicht zum Frequenzraster der Profil-DB – bitte Profil neu wählen.';
+      return;
+    }
     const seq = ++this.fitSeq;
     this.fitting = true;
     try {
@@ -406,26 +413,32 @@ class AppState {
       this.changed();
     } catch (e) {
       hexlog.error(`Fit: ${(e as Error).message}`);
+      this.syncMessage = `Fit fehlgeschlagen: ${(e as Error).message}`;
     } finally {
       if (seq === this.fitSeq) this.fitting = false;
     }
   }
 
   /** Beliebige Filterliste (z. B. 10 importierte) als EQ-Kurve auf 8 Filter fitten. */
-  async refitCurve(eq: number[], name: string): Promise<void> {
-    if (!this.grid.length) return;
+  async refitCurve(eq: number[], name: string): Promise<'ok' | 'nogrid' | 'stale' | 'error'> {
+    if (!this.grid.length || eq.length !== this.grid.length) return 'nogrid';
     const seq = ++this.fitSeq;
     this.selectSeq++;
     this.fitting = true;
     try {
       const r = await fitCurveAsync($state.snapshot(this.grid), eq);
-      if (seq !== this.fitSeq) return;
+      if (seq !== this.fitSeq) return 'stale';
       this.pushHistory();
       this.setCurrent({ name, origin: 'import', bands: pad8(r.bands), preamp: Math.max(PREAMP_MIN_UI, r.preamp), opts: {} });
       this.lastFitMs = r.ms;
       this.changed();
+      return 'ok';
+    } catch (e) {
+      hexlog.error(`Fit: ${(e as Error).message}`);
+      this.syncMessage = `Fit fehlgeschlagen: ${(e as Error).message}`;
+      return 'error';
     } finally {
-      this.fitting = false;
+      if (seq === this.fitSeq) this.fitting = false;
     }
   }
 

@@ -27,6 +27,7 @@
     (e.currentTarget as HTMLInputElement).value = '';
     if (!f) return;
     note = null;
+    if (!app.grid.length) { note = 'Profil-DB wird noch geladen – bitte gleich noch einmal versuchen.'; return; }
     try {
       const text = await f.text();
       const result = importText(text, app.grid);
@@ -35,8 +36,8 @@
         app.applyImportedBands(result.bands, result.preamp, name);
         note = `PEQ „${name}“ übernommen (${result.bands.length} Filter).${result.warnings.length ? ' ' + result.warnings.join(' ') : ''}`;
       } else if (result.kind === 'eqcurve') {
-        await app.refitCurve(result.values, name);
-        note = `GraphicEQ „${name}“ auf 8 Filter gefittet.`;
+        const st = await app.refitCurve(result.values, name);
+        note = st === 'ok' ? `GraphicEQ „${name}“ auf 8 Filter gefittet.` : `GraphicEQ „${name}“ konnte nicht gefittet werden (${st}).`;
       } else {
         pending = { name, result };
       }
@@ -50,8 +51,8 @@
     const f = Float64Array.from(app.grid);
     const eq = Array.from(responseDb(pending.result.bands, new FreqGrid(f)));
     const n = pending.result.bands.length;
-    await app.refitCurve(eq, pending.name);
-    note = `${n} Filter auf 8 neu gefittet (${app.lastFitMs?.toFixed(0)} ms).`;
+    const st = await app.refitCurve(eq, pending.name);
+    note = st === 'ok' ? `${n} Filter auf 8 neu gefittet (${app.lastFitMs?.toFixed(0)} ms).` : `Neu fitten fehlgeschlagen (${st}).`;
     pending = null;
   }
   function takeFirst8() {

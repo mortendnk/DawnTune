@@ -99,6 +99,12 @@ npm run android:release
 
 Ergebnis: `android/app/build/outputs/apk/release/app-release.apk`. Ohne `keystore.properties` entsteht eine unsignierte APK, die sich nicht installieren lässt; zum Testen reicht dann `cd android && gradlew assembleDebug`.
 
+Gerät direkt vom PC prüfen (Dongle am PC, schreibt Testprofile und stellt danach den Ausgangszustand byte-genau wieder her):
+
+```bash
+npx tsx tools/device-cli.ts selftest
+```
+
 Kotlin-Unit-Tests (gemeinsame Testvektoren mit der Web-App):
 
 ```bash

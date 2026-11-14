@@ -16,6 +16,14 @@ function get(): Worker {
       if (e.data.ok && e.data.result) p.resolve(e.data.result);
       else p.reject(new Error(e.data.error ?? 'Fit fehlgeschlagen'));
     };
+    // Worker nicht ladbar/abgestürzt: alle offenen Anfragen ablehnen und beim nächsten Mal neu starten
+    worker.onerror = (ev) => {
+      ev.preventDefault();
+      for (const p of pending.values()) p.reject(new Error(`Optimierer-Worker: ${ev.message || 'Fehler'}`));
+      pending.clear();
+      worker?.terminate();
+      worker = null;
+    };
   }
   return worker;
 }

@@ -73,6 +73,22 @@ describe('App-Zustand', () => {
     expect(app.current.bands[2]!.gain).not.toBe(-6.5);
   }, 15000);
 
+  it('No-op-Geste + extern geändertes Gerät: App übernimmt den Gerätezustand statt ihn zu überschreiben', async () => {
+    await connectMock();
+    await until(() => app.sync === 'synced');
+    app.beginEdit();
+    app.commit(); // z. B. Klick auf einen Bandpunkt ohne Bewegung
+    await wait(600);
+    // Gerät wird extern geändert (z. B. MOONDROP Hub): Band 1 auf 100 Hz
+    const b0 = mock.banks.get(9)![0]!;
+    b0[27] = 100; b0[28] = 0;
+    const savesBefore = mock.saves;
+    await connection.readAll();
+    await wait(800);
+    expect(app.current.bands[0]!.freq).toBe(100);
+    expect(mock.saves).toBe(savesBefore); // nichts überschrieben
+  }, 15000);
+
   it('Pegel live: nur 01 23 beim Ziehen, danach genau ein Speichern', async () => {
     await connectMock();
     await until(() => app.sync === 'synced');

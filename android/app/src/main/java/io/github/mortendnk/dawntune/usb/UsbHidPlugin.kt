@@ -42,11 +42,15 @@ class UsbHidPlugin : Plugin() {
     }
 
     private val usb: UsbManager get() = context.getSystemService(Context.USB_SERVICE) as UsbManager
-    private var device: UsbDevice? = null
-    private var conn: UsbDeviceConnection? = null
-    private var intf: UsbInterface? = null
-    private var epIn: UsbEndpoint? = null
-    private var epOut: UsbEndpoint? = null
+    /** Schützt Öffnen, Senden und Schließen gegeneinander (Plugin-Thread vs. Main-Thread bei Pause/Detach). */
+    private val lock = Any()
+    @Volatile private var device: UsbDevice? = null
+    @Volatile private var conn: UsbDeviceConnection? = null
+    @Volatile private var intf: UsbInterface? = null
+    @Volatile private var epIn: UsbEndpoint? = null
+    @Volatile private var epOut: UsbEndpoint? = null
+    /** Nummer der aktuellen Sitzung; `close` mit einer alten Nummer schließt keine neuere Sitzung. */
+    @Volatile private var sessionId = 0
     @Volatile private var running = false
     private var reader: Thread? = null
     private var pendingOpen: PluginCall? = null
@@ -67,8 +71,9 @@ class UsbHidPlugin : Plugin() {
                     if (granted && dev != null) openDevice(dev, call) else call.reject("USB-Berechtigung verweigert")
                 }
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> if (dev != null && isDawn(dev)) {
+                    val sid = sessionId
                     if (dev.deviceName == device?.deviceName) closeInternal()
-                    notifyListeners("detached", JSObject().put("deviceName", dev.deviceName))
+                    notifyListeners("detached", JSObject().put("deviceName", dev.deviceName).put("session", sid))
                 }
             }
         }
@@ -106,11 +111,15 @@ class UsbHidPlugin : Plugin() {
             override fun run() {
                 if (conn == null) return
                 val now = SystemClock.elapsedRealtime()
-                if (now - lastSendAt < 1500 && now - started < 10_000) { main.postDelayed(this, 250); return }
+                val closedSession = synchronized(lock) {
+                    // unter dem Lock erneut prüfen: kein Senden darf gerade laufen oder eben begonnen haben
+                    if (SystemClock.elapsedRealtime() - lastSendAt < 1500 && now - started < 10_000) null
+                    else { val sid = sessionId; closeLocked(); sid }
+                }
+                if (closedSession == null) { main.postDelayed(this, 250); return }
                 pauseRelease = null
                 reopenOnResume = true
-                closeInternal()
-                notifyListeners("closed", JSObject().put("reason", "pause"))
+                notifyListeners("closed", JSObject().put("reason", "pause").put("session", closedSession))
             }
         }
         pauseRelease = task
@@ -171,8 +180,10 @@ class UsbHidPlugin : Plugin() {
         usb.requestPermission(dev, PendingIntent.getBroadcast(context, 0, intent, flags))
     }
 
-    private fun openDevice(dev: UsbDevice, call: PluginCall) {
-        closeInternal()
+    private fun openDevice(dev: UsbDevice, call: PluginCall) = synchronized(lock) { openDeviceLocked(dev, call) }
+
+    private fun openDeviceLocked(dev: UsbDevice, call: PluginCall) {
+        closeLocked()
         val hids = (0 until dev.interfaceCount).map { dev.getInterface(it) }
             .filter { it.interfaceClass == UsbConstants.USB_CLASS_HID && it.alternateSetting == 0 }
         val target = hids.firstOrNull { it.id == 0 } ?: hids.firstOrNull() ?: return call.reject("Kein HID-Interface")
@@ -190,8 +201,10 @@ class UsbHidPlugin : Plugin() {
             return call.reject("claimInterface(${target.id}) fehlgeschlagen")
         }
         device = dev; conn = c; intf = target; epIn = inEp; epOut = outEp
+        sessionId++
         startReader()
         call.resolve(describe(dev).apply {
+            put("session", sessionId)
             put("interface", target.id)
             put("output", if (outEp != null) "interrupt OUT 0x%02x".format(outEp.address) else "SET_REPORT")
         })
@@ -217,7 +230,6 @@ class UsbHidPlugin : Plugin() {
 
     @PluginMethod
     fun send(call: PluginCall) {
-        val c = conn ?: return call.reject("Nicht geöffnet")
         val reportId = call.getInt("reportId") ?: return call.reject("reportId fehlt")
         val hex = call.getString("data") ?: return call.reject("data fehlt")
         val payload = try {
@@ -230,21 +242,27 @@ class UsbHidPlugin : Plugin() {
         } catch (e: IllegalArgumentException) {
             return call.reject(e.message ?: "Frame gesperrt")
         }
-        lastSendAt = SystemClock.elapsedRealtime()
-        val out = epOut
-        val n = if (out != null) c.bulkTransfer(out, frame, frame.size, TIMEOUT_MS)
-        else c.controlTransfer(0x21, 0x09, (0x02 shl 8) or reportId, intf?.id ?: 0, frame, frame.size, TIMEOUT_MS)
+        val n = synchronized(lock) {
+            val c = conn ?: return call.reject("Nicht geöffnet")
+            lastSendAt = SystemClock.elapsedRealtime()
+            val out = epOut
+            if (out != null) c.bulkTransfer(out, frame, frame.size, TIMEOUT_MS)
+            else c.controlTransfer(0x21, 0x09, (0x02 shl 8) or reportId, intf?.id ?: 0, frame, frame.size, TIMEOUT_MS)
+        }
         if (n != frame.size) return call.reject("Output-Report fehlgeschlagen ($n von ${frame.size} Byte)")
         call.resolve()
     }
 
     @PluginMethod
     fun close(call: PluginCall) {
-        closeInternal()
+        val sid = call.getInt("session")
+        synchronized(lock) { if (sid == null || sid == sessionId) closeLocked() }
         call.resolve()
     }
 
-    private fun closeInternal() {
+    private fun closeInternal() = synchronized(lock) { closeLocked() }
+
+    private fun closeLocked() {
         running = false
         reader?.let { runCatching { it.join(400) } }
         reader = null

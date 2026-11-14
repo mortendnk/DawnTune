@@ -134,6 +134,15 @@ Referenzen liegen in `./ref` (nicht im Build, per `.gitignore` ausgeschlossen). 
 - [ ] Android am Handy (Einstecken öffnet App, gleiche Abläufe) – vom Nutzer
 - [ ] Akustisch: wirkt `01 23` sofort hörbar? (vom Nutzer, beim Ziehen des Pegelreglers)
 
+## Produktionsreife (14.11.2026)
+- [x] Review-Runde 1 (unabhängiger Reviewer, 11 Befunde, alle behoben): gesendeter Stand als Write-Bestätigung, Geräte-Read überschreibt keine ungesendete Arbeit, Sequenznummern gegen überholte Fits/Ladevorgänge, Pegel während Writes, kein Doppel-Connect, Android gibt USB bei Pause erst nach 1,5 s Ruhe frei, deaktivierte Bänder neutral, T5-Status
+- [x] Eigene Funde: Export/Teilen und Zwischenablage auf Android (Capacitor Filesystem/Share/Clipboard), EAPO-Export mit korrekt umgerechnetem Shelf-Q, Eingabefeld statt prompt(), Safe-Area + dunkle Systemleisten, Kurzformen der Filtertypen auf schmalen Bildschirmen, Enter vor DB-Laden, kein Autofokus auf Touch
+- [x] Prüfrunde 1: 164 Unit-Tests, Typen, Lint, Build, Kotlin-Tests, Geräte-Selbsttest am Dongle (Testprofil, Grenzwerte −18/+12 dB, Q 0.1/10, LP/HP, HS +6 dB, Pre-Gain einzeln, byte-genaue Wiederherstellung), Browser mit Mock
+- [x] Android-Emulator (API 36, Pixel 7): App startet, Safe-Area/Systemleisten korrekt, Plugin `list()` ohne USB fehlerfrei, Mock-Ablauf Suche → Enter → Senden → grün
+- [x] Review-Runde 2 (zweiter unabhängiger Reviewer: Fixes aus Runde 1 bestätigt, 12 neue Befunde, alle behoben): `unsent` wird bei Synchronität gelöscht (No-op-Geste überschreibt kein extern geändertes Gerät), Android-Plugin mit Sitzungsnummer und Lock (kein Schließen einer neuen Sitzung, kein Senden auf geschlossener Verbindung), Verbindungsaufbau mit 15-s-Sperrzeit, PWA precacht DB-Index/Meta/Targets (Offline beim ersten Start), Fit-Eingaben validiert (kein NaN), Worker-Fehler abgefangen, Import-Status ehrlich, Suche/Pfeiltasten, Pinch bleibt beim gewählten Band, Klick ohne Bewegung erzeugt keinen Undo-Eintrag, Export-Abbruch abgefangen
+- [x] Prüfrunde 2: 166 Unit-Tests, Typen, Lint, Build, Kotlin-Tests, Debug- und Release-APK, Geräte-Selbsttest am Dongle **zweimal** hintereinander bestanden, Release-APK im Emulator (Start, Mock, Suche → Senden → grün, Hintergrund/Rückkehr ohne Absturz)
+- [ ] Am Handy mit echtem Dongle (Nutzer)
+
 ## Risiken
 | Risiko | Gegenmaßnahme |
 |---|---|

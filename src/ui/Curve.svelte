@@ -74,7 +74,7 @@
 
   // ---- Interaktion ----------------------------------------------------------------------------------------------
   let svg: SVGSVGElement | undefined = $state();
-  let drag: { i: number; id: number } | null = null;
+  let drag: { i: number; id: number; moved: boolean } | null = null;
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- reine Gestenverwaltung, nicht reaktiv
   const pointers = new Map<number, { x: number; y: number }>();
   let pinch: { d0: number; q0: number } | null = null;
@@ -87,12 +87,12 @@
   function onHandleDown(e: PointerEvent, i: number) {
     e.stopPropagation();
     e.preventDefault();
-    app.selected = i;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    // Zweiter Finger: Pinch auf das bereits gewählte Band, nicht auf das unter dem zweiten Finger
     if (pointers.size === 2) { startPinch(); return; }
-    drag = { i, id: e.pointerId };
+    app.selected = i;
+    drag = { i, id: e.pointerId, moved: false };
     svg?.setPointerCapture(e.pointerId);
-    app.beginEdit();
   }
   function onBgDown(e: PointerEvent) {
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -102,7 +102,8 @@
     const [a, b] = [...pointers.values()] as [{ x: number; y: number }, { x: number; y: number }];
     const band = app.current.bands[app.selected];
     if (!band) return;
-    if (drag) { app.commit(); drag = null; }
+    if (drag?.moved) app.commit();
+    drag = null;
     app.beginEdit();
     pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y), q0: band.q };
   }
@@ -117,6 +118,7 @@
     if (!drag || e.pointerId !== drag.id) return;
     const { px, py } = local(e);
     const b = app.current.bands[drag.i];
+    if (!drag.moved) { drag.moved = true; app.beginEdit(); } // Undo-Punkt erst bei echter Bewegung
     if (!b) return;
     const patch: Partial<Band> = { freq: fOfX(px) };
     if (b.type !== 'LP' && b.type !== 'HP') patch.gain = dbOfY(py);
@@ -125,7 +127,10 @@
   function onUp(e: PointerEvent) {
     pointers.delete(e.pointerId);
     if (pinch && pointers.size < 2) { pinch = null; app.commit(); }
-    if (drag && e.pointerId === drag.id) { drag = null; app.commit(); }
+    if (drag && e.pointerId === drag.id) {
+      if (drag.moved) app.commit();
+      drag = null;
+    }
   }
 
   let wheelTimer: ReturnType<typeof setTimeout> | null = null;

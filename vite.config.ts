@@ -30,8 +30,10 @@ export default defineConfig({
       },
       workbox: {
         // Profil-DB wird zur Laufzeit gecacht, nicht precached (tausende Dateien).
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        globIgnores: ['db/**'],
+        // Index, Meta und Targets der Profil-DB (~0,7 MB) vorab, damit die PWA auch beim ersten Offline-Start sucht
+        // und fittet; die ~8850 Einzelprofile werden beim ersten Abruf zur Laufzeit gecacht.
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}', 'db/index.json', 'db/meta.json', 'db/targets/*.json'],
+        globIgnores: ['db/p/**'],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.includes('/db/'),

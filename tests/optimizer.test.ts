@@ -30,6 +30,14 @@ describe('Optimierer', () => {
     expect(planFor(r.bands, r.preamp).issues).toEqual([]);
   });
 
+  it('lehnt ungültige Eingaben ab statt NaN zu liefern', () => {
+    const f = logFreqs(128);
+    expect(() => fitCurve(f, new Float64Array(64))).toThrow(/passen nicht/);
+    const bad = new Float64Array(128); bad[5] = NaN;
+    expect(() => fitCurve(f, bad)).toThrow(/ungültige/);
+    expect(() => fitProfile(f, new Array(100).fill(0), new Array(128).fill(0))).toThrow(/passen nicht/);
+  });
+
   it.skipIf(!have)('Live-Retarget echter Profile: < 300 ms, sendbar, Qualität wie Pipeline', () => {
     const meta = read<DbMeta>('meta.json');
     const f = Float64Array.from(meta.grid);

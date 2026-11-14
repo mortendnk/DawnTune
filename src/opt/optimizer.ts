@@ -242,6 +242,8 @@ export function finalizeBands(bands: Band[]): Band[] {
 /** Fit gegen eine fertige EQ-Kurve. */
 export function fitCurve(freqs: Float64Array, eq: Float64Array, maxIter = 60): FitResult {
   const t0 = performance.now();
+  if (freqs.length !== eq.length || freqs.length < 8) throw new Error(`Raster (${freqs.length}) und EQ-Kurve (${eq.length}) passen nicht zusammen`);
+  if (!eq.every(Number.isFinite) || !freqs.every((f) => Number.isFinite(f) && f > 0)) throw new Error('EQ-Kurve enthält ungültige Werte');
   const grid = new FreqGrid(freqs);
   const w = weights(freqs);
   const n = eq.length;
@@ -296,6 +298,7 @@ export function fitCurve(freqs: Float64Array, eq: Float64Array, maxIter = 60): F
     if (!improved) break;
   }
   const bands = finalizeBands(vecToBands(v));
+  if (!bands.every((b) => [b.freq, b.gain, b.q].every(Number.isFinite))) throw new Error('Fit lieferte ungültige Werte');
   // RMS bis 10 kHz mit den finalen (gerundeten) Bändern
   buf.fill(0);
   for (const b of bands) bandInto(b.type, b.freq, b.gain, b.q, grid, buf);
@@ -310,6 +313,7 @@ export function fitCurve(freqs: Float64Array, eq: Float64Array, maxIter = 60): F
 /** Messung + Target → 8 Filter. */
 export function fitProfile(freqs: Float64Array, measurement: ArrayLike<number>, target: ArrayLike<number>, opts: FitOptions = {}): FitResult {
   const t0 = performance.now();
+  if (measurement.length !== freqs.length || target.length !== freqs.length) throw new Error(`Messung (${measurement.length}) / Target (${target.length}) passen nicht zum Raster (${freqs.length})`);
   const r = fitCurve(freqs, equalizationCurve(freqs, measurement, target, opts));
   return { ...r, ms: performance.now() - t0 };
 }

@@ -39,7 +39,7 @@
   /** Flache Liste in Anzeigereihenfolge für Pfeiltasten/Enter. */
   const flat = $derived([...custom.map((c) => ({ kind: 'custom' as const, c })), ...groups.flatMap((g) => g.items.map((m) => ({ kind: 'db' as const, m })))]);
 
-  $effect(() => { void query; active = 0; });
+  $effect(() => { void query; void flat.length; active = 0; });
 
   function choose(k: number) {
     const item = flat[k];
@@ -51,7 +51,7 @@
   }
 
   function onKey(e: KeyboardEvent) {
-    if (e.key === 'ArrowDown') { e.preventDefault(); open = true; active = Math.min(flat.length - 1, active + 1); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); open = true; active = Math.max(0, Math.min(flat.length - 1, active + 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(0, active - 1); }
     else if (e.key === 'Enter') {
       e.preventDefault();

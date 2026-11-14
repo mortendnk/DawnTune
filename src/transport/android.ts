@@ -14,16 +14,17 @@ export interface UsbDeviceDesc {
   interfaces: string[];
   interface?: number;
   output?: string;
+  session?: number;
 }
 
 interface UsbHidPlugin {
   list(): Promise<{ devices: UsbDeviceDesc[] }>;
   open(opts: { deviceName?: string }): Promise<UsbDeviceDesc>;
   send(opts: { reportId: number; data: string }): Promise<void>;
-  close(): Promise<void>;
+  close(opts?: { session?: number }): Promise<void>;
   addListener(event: 'report', cb: (e: { reportId: number; data: string }) => void): Promise<PluginListenerHandle>;
   addListener(event: 'attached' | 'detached', cb: (e: UsbDeviceDesc) => void): Promise<PluginListenerHandle>;
-  addListener(event: 'closed', cb: (e: { reason: string }) => void): Promise<PluginListenerHandle>;
+  addListener(event: 'closed', cb: (e: { reason: string; session?: number }) => void): Promise<PluginListenerHandle>;
 }
 
 export const UsbHid = registerPlugin<UsbHidPlugin>('UsbHid');
@@ -47,6 +48,10 @@ export class AndroidUsbTransport implements HidTransport {
   private listeners = new Set<ReportListener>();
   private disconnectListeners = new Set<() => void>();
   private handles: PluginListenerHandle[] = [];
+  /** Sitzungsnummer des Plugins; `close` schließt nur diese, nie eine inzwischen neu geöffnete. */
+  private session: number | undefined;
+  /** Nativ bereits geschlossen (Pause/Abziehen) – dann kein eigenes `close` mehr nötig. */
+  private nativeClosed = false;
 
   constructor(private readonly desc: UsbDeviceDesc) {
     this.info = describeUsb(desc);
@@ -54,10 +59,11 @@ export class AndroidUsbTransport implements HidTransport {
 
   async open(): Promise<void> {
     const opened = await UsbHid.open({ deviceName: this.desc.deviceName });
+    this.session = opened.session;
     this.info = describeUsb(opened);
     this.info.collections = [...opened.interfaces, `geöffnet: Interface ${opened.interface}, Output über ${opened.output}`];
     if (this.info.variant !== 'native') {
-      await UsbHid.close();
+      await UsbHid.close({ session: this.session });
       throw new Error(`Nicht unterstützte Variante "${opened.productName}"`);
     }
     this.handles.push(
@@ -65,9 +71,15 @@ export class AndroidUsbTransport implements HidTransport {
         const data = fromHex(e.data);
         for (const l of this.listeners) l(e.reportId, data);
       }),
-      await UsbHid.addListener('detached', () => this.fireDisconnect()),
-      await UsbHid.addListener('closed', () => this.fireDisconnect()),
+      await UsbHid.addListener('detached', (e) => this.nativeGone(e.session)),
+      await UsbHid.addListener('closed', (e) => this.nativeGone(e.session)),
     );
+  }
+
+  private nativeGone(session: number | undefined): void {
+    if (session !== undefined && session !== this.session) return; // betrifft eine andere Sitzung
+    this.nativeClosed = true;
+    this.fireDisconnect();
   }
 
   private fireDisconnect(): void {
@@ -93,6 +105,6 @@ export class AndroidUsbTransport implements HidTransport {
     for (const h of this.handles) await h.remove();
     this.handles = [];
     this.listeners.clear();
-    await UsbHid.close();
+    if (!this.nativeClosed) await UsbHid.close({ session: this.session });
   }
 }

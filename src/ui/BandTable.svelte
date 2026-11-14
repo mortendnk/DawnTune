@@ -3,6 +3,14 @@
   import { autoPreampDb } from '../core/dsp';
   import type { FilterTypeName } from '../core/types';
 
+  // Schmale Bildschirme: Kurzformen (LS/HS/PK/LP/HP), damit die Typspalte nicht abschneidet
+  let narrow = $state(typeof matchMedia !== 'undefined' && matchMedia('(max-width: 600px)').matches);
+  $effect(() => {
+    const mq = matchMedia('(max-width: 600px)');
+    const on = () => (narrow = mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  });
   const TYPES: { v: FilterTypeName; label: string }[] = [
     { v: 'PK', label: 'Peak' }, { v: 'LS', label: 'Low Shelf' }, { v: 'HS', label: 'High Shelf' }, { v: 'LP', label: 'Low Pass' }, { v: 'HP', label: 'High Pass' },
   ];
@@ -32,7 +40,7 @@
     <div class="row" class:sel={i === app.selected} role="row" tabindex="-1" onclick={() => (app.selected = i)} onkeydown={() => {}}>
       <span class="idx">{i + 1}</span>
       <select value={b.type} onchange={(e) => setType(i, e)} aria-label="Typ Band {i + 1}">
-        {#each TYPES as t (t.v)}<option value={t.v}>{t.label}</option>{/each}
+        {#each TYPES as t (t.v)}<option value={t.v}>{narrow ? t.v : t.label}</option>{/each}
       </select>
       <label class="field"><input class="num" type="text" inputmode="decimal" value={b.freq} onchange={(e) => edit(i, 'freq', e)} aria-label="Frequenz Band {i + 1}" title={fmtF(b.freq) + ' Hz'} /><span>Hz</span></label>
       <label class="field"><input class="num" type="text" inputmode="decimal" value={b.type === 'LP' || b.type === 'HP' ? '–' : b.gain.toFixed(1)} disabled={b.type === 'LP' || b.type === 'HP'} onchange={(e) => edit(i, 'gain', e)} aria-label="Gain Band {i + 1}" /><span>dB</span></label>
@@ -72,7 +80,7 @@
   .small { padding: 4px 10px; }
   .issues { color: var(--warn); font-size: 12.5px; padding: 8px; }
   @media (max-width: 600px) {
-    .head, .row { grid-template-columns: 16px 84px 1.2fr 1fr 0.9fr; gap: 4px; }
+    .head, .row { grid-template-columns: 16px 62px 1.2fr 1fr 0.9fr; gap: 4px; }
     .row { padding: 2px 2px; }
     .field span { display: none; }
     .row select, .row input { padding: 6px 4px; }

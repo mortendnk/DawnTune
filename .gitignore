@@ -19,3 +19,5 @@ tools/build-errors.json
 tools/gradle-*.log
 release/
 !research/device-runs/*.log
+tools/emu/
+tools/emulator.log
