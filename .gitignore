@@ -14,3 +14,5 @@ android/local.properties
 keystore.properties
 __pycache__/
 .venv/
+tools/build.log
+tools/build-errors.json

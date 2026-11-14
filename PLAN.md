@@ -69,13 +69,16 @@ Referenzen liegen in `./ref` (nicht im Build, per `.gitignore` ausgeschlossen). 
 - [x] Session-Tests gegen Mock (Hub-Reihenfolge, Werkspreset-Gate, Gerät speichert nicht, Backup byte-genau, Serialisierung, Timeout)
 
 ### M4 – Profil-Pipeline (d) – `tools/build-profiles.py`
-- [ ] AutoEq-Messungen + crinacle-`results`-CSVs einlesen, `name_index.tsv` für Hersteller/Modell/Formfaktor/Rig
-- [ ] Hersteller normalisieren (`dbtools/manufacturers.tsv` + Aliasliste), Varianten in Klammern, Duplikate zusammenführen
-- [ ] Target pro Quelle/Form/Rig aus `create_webapp_data.py` `recommended`
-- [ ] Equalization-Kurve mit `autoeq` (Glättung, Treble-Limit wie AutoEq), Fit auf 8 Filter (LS 105 + HS 10k + 6 PK, ±12 dB, Q 0.1..6) **mit Slope-Shelf-Modell @96 kHz** (AutoEq-Shelfklassen gepatcht)
-- [ ] Quellenpriorität oratory1990 > crinacle > Rtings > Innerfidelity > Rest → `recommended`, Rest als Varianten
-- [ ] Ausgabe `public/db/index.json`, `public/db/p/<id>.json` (8 Filter, Preamp, Messung 128 Punkte), `public/db/targets/*.json` (61)
-- [ ] Prüfskript: „dt 700“ → DT 700 Pro X mit 3 Varianten; Statistik (Modelle, Profile, Fit-Fehler)
+- Umgebung: `autoeq` 4.1.2 verlangt Python < 3.12, installiert ist nur 3.15 → venv `tools/.venv` mit aktuellem numpy/scipy, AutoEq-Code direkt aus `ref/AutoEq` (läuft ohne Änderung). `All Harman Targets.csv` ist eine Sammeltabelle → 60 Einzel-Targets.
+- `index.json` hat ein 8. Feld `recommended` (1/0) zusätzlich zu den 7 aus TASK.md.
+- [x] AutoEq-Messungen (6815 CSV) + crinacle-`results/**/GraphicEQ.txt` (2036) einlesen; Formfaktor/Rig aus der Ordnerstruktur. crinacle hat in AutoEq **keine** Rohmessung und auch keine Ergebnis-CSV: Fit gegen AutoEqs GraphicEQ (auf Mittelwert 200 Hz–5 kHz = 0 verschoben), Messung = Target − EQ, Flag `approx`
+- [x] Hersteller normalisieren (`dbtools/manufacturers.tsv` + Aliasliste), Varianten in Klammern, Duplikate zusammenführen
+- [x] Target pro Quelle/Form/Rig aus `create_webapp_data.py` `recommended` (Fallback: rigless → 5128 → Earbud→In-Ear → Formfaktor; gezählt in meta.json)
+- [x] Equalization-Kurve mit `autoeq` (Glättung, Treble-Limit wie AutoEq), Fit auf 8 Filter (LS 105 + HS 10k + 6 PK, ±12 dB, Q 0.1..6) **mit Slope-Shelf-Modell @96 kHz** (AutoEq-Shelfklassen gepatcht)
+- [x] Quellenpriorität oratory1990 > crinacle > Rtings > Innerfidelity > Rest → `recommended`, Rest als Varianten
+- [x] Ausgabe `public/db/index.json`, `public/db/p/<id>.json` (8 Filter, Preamp, Messung 128 Punkte), `public/db/targets/*.json` (61)
+- [x] Prüfung `tests/db.test.ts`: 8851 Profile / 5961 Modelle, „dt 700“ → DT 700 Pro X mit 3 Varianten (oratory1990 empfohlen), **jedes** Profil passiert `planFor` ohne Grenzverletzung; Statistik in `meta.json` (Fit-Fehler Median 0.33 dB, P95 0.68 dB bis 10 kHz)
+- [x] **Q30-Grenze:** HS 10 kHz S 0.7 ist nur bis **+6.0 dB** kodierbar (b0/b1 > 2). Ohne Begrenzung wären 695 Profile (8 %) nicht sendbar gewesen. Fit begrenzt HS-Gain darauf, danach Prüfung jedes Filters mit der Geräte-Mathematik (1 Profil nachträglich abgesenkt). Contour schickt solche Werte bei Max/TRN „gewrappt“, beim Dawn lehnt es ab → wir lehnen ab (TASK.md).
 
 ### M5 – UI (e) – Abschnitt 6/7
 - [ ] Ein Screen: Statuszeile, große Kurve (SVG, log-f, ±15 dB), Suche + Bandtabelle; dunkel/hell; Inter/Geist, tabular nums
@@ -115,7 +118,8 @@ Referenzen liegen in `./ref` (nicht im Build, per `.gitignore` ausgeschlossen). 
 | Flash-Verschleiß durch Auto-Send | Debounce 400 ms, nur bei Änderung senden, Pegelregler erst nach T5 |
 | Gerät auf Werkspreset | Index-Gate 7/9, UI-Hinweis, nichts senden |
 | Shelf-Konvention AutoEq ≠ Gerät | Fit mit Gerätemodell (Slope-Form, Register ×√2) in Pipeline und TS |
-| crinacle-Rohdaten fehlen | Messkurve aus `results/crinacle/**.csv` |
+| crinacle-Rohdaten fehlen (auch keine Ergebnis-CSV) | Fit gegen GraphicEQ, Messung rekonstruiert (`approx`), Retarget nur näherungsweise |
+| Q30-Überlauf bei Höhen-Boosts (HS > +6 dB @10 kHz) | Pipeline begrenzt, TS-Optimierer muss dieselbe Grenze kennen |
 | Optimierer > 300 ms | Gitter 128 Punkte, analytische Ableitungen, Worker; Messung im Test |
 | Android: Interface-Claim trennt Lautstärketasten | nur während Sitzung claimen, danach freigeben (wie Contour) |
 | Release-Signing | Keystore lokal, nicht eingecheckt; README erklärt Erzeugung |
