@@ -90,7 +90,11 @@ class AppState {
   private future: string[] = [];
   private sendTimer: ReturnType<typeof setTimeout> | null = null;
   private sendQueued = false;
+  /** Erhöht bei jedem Austausch des aktuellen Profils; verwirft überholte Fits/Ladevorgänge. */
   private fitSeq = 0;
+  private selectSeq = 0;
+  /** Lokale Änderungen, die noch nicht bestätigt auf dem Gerät sind (nicht persistiert über App-Neustart). */
+  private unsent = false;
 
   /** Pre-Gain, der tatsächlich ans Gerät geht: Profil-Preamp + Pegel, auf das 0.1-dB-Raster, −128..0 dB. */
   readonly effectivePreamp = $derived(Math.round(Math.max(DAWN_PRO_2.preGainMin, Math.min(0, this.current.preamp + this.settings.level)) * 10) / 10);
@@ -127,10 +131,19 @@ class AppState {
       const dev = s.raw.map((_, i) => s.bands[i] as Band);
       // Gerät hält Preamp + Pegel; der Profil-Preamp ist der Rest.
       const preamp = s.preGainRaw !== null ? Math.max(PREAMP_MIN_UI, Math.min(0, Math.round((s.preGainRaw / 256 - this.settings.level) * 10) / 10)) : this.current.preamp;
-      // Gespeichertes Profil passt zum Gerät → behalten (mit Name/Messung), sonst Gerätezustand anzeigen.
-      if (registerKey(this.current.bands, null).split('|')[0] !== this.deviceKey.split('|')[0]) {
-        this.current = { name: 'Auf dem Gerät', origin: 'device', bands: dev.map((b) => ({ type: b.type, freq: b.freq, gain: b.gain, q: Math.round(b.q * 1000) / 1000 })), preamp, opts: {} };
-        this.history = [];
+      const same = registerKey(this.current.bands, null).split('|')[0] === this.deviceKey.split('|')[0];
+      if (same) {
+        // Gespeichertes Profil passt zum Gerät → behalten (mit Name/Messung)
+      } else if (this.unsent) {
+        // Nicht gesendete Arbeit (z. B. Import während Android-Pause, Offline-Auswahl) hat Vorrang vor dem Gerätezustand
+        if (this.settings.autoSend) this.scheduleSend();
+      } else {
+        this.pushHistory();
+        const neutral = neutralBands();
+        this.setCurrent({
+          name: 'Auf dem Gerät', origin: 'device', preamp, opts: {},
+          bands: dev.map((b, i) => (b.enabled === false ? (neutral[i] as Band) : { type: b.type, freq: b.freq, gain: b.gain, q: Math.round(b.q * 1000) / 1000 })),
+        });
       }
     }
     this.updateSync();
@@ -143,11 +156,12 @@ class AppState {
     if (!this.deviceKey) { this.sync = 'dirty'; return; }
     const [regs, pre] = this.currentKey.split('|');
     const [dregs, dpre] = this.deviceKey.split('|');
-    this.sync = regs === dregs && (dpre === '?' || pre === dpre) ? 'synced' : 'dirty';
+    this.sync = regs === dregs && (dpre === '?' || pre === dpre) && !this.needsPersist ? 'synced' : 'dirty';
   }
 
   /** Nach einer Änderung: bei Auto-Send entprellt senden. */
   private changed(): void {
+    this.unsent = true;
     void kvSet('current', $state.snapshot(this.current));
     this.updateSync();
     if (this.settings.autoSend) this.scheduleSend();
@@ -172,12 +186,15 @@ class AppState {
     if (!force && this.sync === 'synced') return;
     this.sync = 'sending';
     this.syncMessage = null;
+    // Schlüssel des tatsächlich gesendeten Stands festhalten: Änderungen während des Writes bleiben „ungesendet“.
+    const sentKey = this.currentKey;
     try {
       const r = await session.write($state.snapshot(this.current.bands), this.effectivePreamp);
       connection.setSnapshot(r.after, 'write');
       if (r.verified) {
         this.needsPersist = false;
-        this.deviceKey = this.currentKeyFor(r.after.preGainRaw === null);
+        this.deviceKey = r.after.preGainRaw === null ? `${sentKey.split('|')[0]}|?` : sentKey;
+        this.unsent = this.currentKey !== sentKey;
         this.sync = 'synced';
         this.syncMessage = r.after.preGainRaw === null ? 'Bänder bestätigt, Pre-Gain nicht lesbar' : null;
       } else {
@@ -196,9 +213,11 @@ class AppState {
     }
   }
 
-  private currentKeyFor(preUnknown: boolean): string {
-    const [regs, pre] = this.currentKey.split('|');
-    return `${regs}|${preUnknown ? '?' : pre}`;
+  /** Ersetzt das aktuelle Profil; laufende Fits und Ladevorgänge des alten Profils werden dadurch verworfen. */
+  private setCurrent(c: Current): void {
+    this.fitSeq++;
+    this.fitting = false;
+    this.current = c;
   }
 
   // ---- Undo --------------------------------------------------------------------------------------------------------
@@ -212,14 +231,14 @@ class AppState {
     const prev = this.history.pop();
     if (!prev) return;
     this.future.push(JSON.stringify($state.snapshot(this.current)));
-    this.current = JSON.parse(prev) as Current;
+    this.setCurrent(JSON.parse(prev) as Current);
     this.changed();
   }
   redo(): void {
     const next = this.future.pop();
     if (!next) return;
     this.history.push(JSON.stringify($state.snapshot(this.current)));
-    this.current = JSON.parse(next) as Current;
+    this.setCurrent(JSON.parse(next) as Current);
     this.changed();
   }
 
@@ -228,16 +247,24 @@ class AppState {
   async selectModel(entry: ModelEntry, profileId?: string): Promise<void> {
     const pid = profileId ?? entry.profiles[0]?.id;
     if (!pid) return;
-    const p = await loadProfile(pid);
+    const seq = ++this.selectSeq;
+    let p;
+    try {
+      p = await loadProfile(pid);
+    } catch (e) {
+      this.syncMessage = `Profil nicht ladbar: ${(e as Error).message}`;
+      return;
+    }
     let target: number[] | undefined;
     try { target = (await loadTarget(targetIdFromName(p.target))).fr; } catch { target = undefined; }
+    if (seq !== this.selectSeq) return; // inzwischen anderes Modell gewählt
     this.pushHistory();
-    this.current = {
+    this.setCurrent({
       name: entry.display, origin: 'db', dbId: p.id, modelKey: entry.key, label: p.label,
       bands: pad8(p.filters.map((f) => ({ type: f.type, freq: f.fc, gain: f.gain, q: f.q }))),
       preamp: Math.max(PREAMP_MIN_UI, p.preamp), measurement: p.fr, approx: p.approx,
       targetId: targetIdFromName(p.target), targetName: p.target, target, opts: { bassBoost: p.bassBoost },
-    };
+    });
     this.selected = 0;
     this.recents = [{ modelKey: entry.key, display: entry.display, profileId: pid }, ...this.recents.filter((r) => r.modelKey !== entry.key)].slice(0, 5);
     void kvSet('recents', $state.snapshot(this.recents));
@@ -245,11 +272,12 @@ class AppState {
   }
 
   loadCustom(c: CustomProfile): void {
+    this.selectSeq++;
     this.pushHistory();
-    this.current = {
+    this.setCurrent({
       name: c.name, origin: 'custom', bands: pad8(c.bands), preamp: c.preamp, measurement: c.measurement,
       targetName: c.targetName, target: c.target, opts: c.opts ?? {},
-    };
+    });
     this.changed();
   }
 
@@ -327,7 +355,9 @@ class AppState {
 
   private async sendLevelLive(): Promise<void> {
     const session = connection.session;
-    if (!session || this.sync === 'sending' || this.sync === 'blocked') return;
+    if (!session || !this.settings.autoSend || this.sync === 'blocked') return;
+    // Während eines laufenden Writes: danach mit der vollen Sequenz nachsenden statt verwerfen
+    if (this.sync === 'sending') { this.sendQueued = true; return; }
     const want = preGainRaw(this.effectivePreamp);
     if (this.deviceKey?.endsWith(`|${want}`)) return; // schon auf dem Gerät
     try {
@@ -384,11 +414,14 @@ class AppState {
   /** Beliebige Filterliste (z. B. 10 importierte) als EQ-Kurve auf 8 Filter fitten. */
   async refitCurve(eq: number[], name: string): Promise<void> {
     if (!this.grid.length) return;
+    const seq = ++this.fitSeq;
+    this.selectSeq++;
     this.fitting = true;
     try {
       const r = await fitCurveAsync($state.snapshot(this.grid), eq);
+      if (seq !== this.fitSeq) return;
       this.pushHistory();
-      this.current = { name, origin: 'import', bands: pad8(r.bands), preamp: Math.max(PREAMP_MIN_UI, r.preamp), opts: {} };
+      this.setCurrent({ name, origin: 'import', bands: pad8(r.bands), preamp: Math.max(PREAMP_MIN_UI, r.preamp), opts: {} });
       this.lastFitMs = r.ms;
       this.changed();
     } finally {
@@ -398,7 +431,8 @@ class AppState {
 
   applyImportedBands(bands: Band[], preamp: number | null, name: string): void {
     this.pushHistory();
-    this.current = { name, origin: 'import', bands: pad8(bands.slice(0, 8)), preamp: Math.max(PREAMP_MIN_UI, Math.min(0, preamp ?? 0)), opts: {} };
+    this.selectSeq++;
+    this.setCurrent({ name, origin: 'import', bands: pad8(bands.slice(0, 8)), preamp: Math.max(PREAMP_MIN_UI, Math.min(0, preamp ?? 0)), opts: {} });
     this.changed();
   }
 

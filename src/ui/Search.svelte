@@ -14,10 +14,18 @@
   let index = $state.raw<SearchIndex<ModelEntry> | null>(null);
   let loadError = $state<string | null>(null);
 
+  let pendingEnter = false;
+
   onMount(() => {
-    inputEl?.focus();
+    // Desktop: Suche sofort fokussiert. Touch: keine Bildschirmtastatur beim Start.
+    if (!matchMedia('(pointer: coarse)').matches) inputEl?.focus();
     loadIndex()
-      .then((m) => { models = m; index = new SearchIndex(m); })
+      .then((m) => {
+        models = m;
+        index = new SearchIndex(m);
+        // Enter vor dem Laden der DB: jetzt ausführen
+        if (pendingEnter) queueMicrotask(() => { pendingEnter = false; choose(0); });
+      })
       .catch((e: Error) => (loadError = `Profil-DB nicht geladen: ${e.message}`));
   });
 
@@ -45,7 +53,11 @@
   function onKey(e: KeyboardEvent) {
     if (e.key === 'ArrowDown') { e.preventDefault(); open = true; active = Math.min(flat.length - 1, active + 1); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(0, active - 1); }
-    else if (e.key === 'Enter') { e.preventDefault(); choose(active); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (!index && query.trim()) { pendingEnter = true; return; }
+      choose(active);
+    }
     else if (e.key === 'Escape') { open = false; inputEl?.blur(); }
   }
 

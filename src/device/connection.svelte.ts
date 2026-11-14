@@ -51,11 +51,11 @@ class Connection {
     if (isAndroidNative()) {
       await UsbHid.addListener('attached', (d) => {
         hexlog.info(`USB angesteckt: "${d.productName}"`);
-        if (!this.transport) void this.tryAndroid([d]);
+        if (!this.transport && !this.connecting) void this.tryAndroid([d]);
       });
       await UsbHid.addListener('detached', () => { hexlog.warn('Gerät abgezogen'); void this.disconnect(); });
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && !this.transport) void this.androidScan();
+        if (document.visibilityState === 'visible' && !this.transport && !this.connecting) void this.androidScan();
       });
       await this.androidScan();
       return;
@@ -67,7 +67,7 @@ class Connection {
     }
     navigator.hid.addEventListener('connect', (e) => {
       hexlog.info(`connect-Event: "${e.device.productName}"`);
-      if (!this.transport) void this.tryDevices([e.device]);
+      if (!this.transport && !this.connecting) void this.tryDevices([e.device]);
     });
     navigator.hid.addEventListener('disconnect', (e) => {
       if (this.transport instanceof WebHidTransport && this.transport.device === e.device) {
@@ -102,6 +102,7 @@ class Connection {
 
   /** Einmaliges Koppeln (Nutzergeste). */
   async pair(): Promise<void> {
+    if (this.transport || this.connecting) return;
     if (isAndroidNative()) return this.androidScan();
     try {
       const devices = await requestDevices();
@@ -134,7 +135,20 @@ class Connection {
     await this.connect(new WebHidTransport(candidate));
   }
 
-  private async connect(t: HidTransport): Promise<void> {
+  /** Läuft gerade ein Verbindungsaufbau? Verhindert doppelte Verbindungen (Android-Resume: attached + visibilitychange). */
+  private connecting: Promise<void> | null = null;
+
+  private connect(t: HidTransport): Promise<void> {
+    if (this.connecting) {
+      hexlog.info('Verbindungsaufbau läuft bereits – übersprungen');
+      return this.connecting;
+    }
+    this.connecting = this.doConnect(t).finally(() => { this.connecting = null; });
+    return this.connecting;
+  }
+
+  private async doConnect(t: HidTransport): Promise<void> {
+    if (this.transport && this.transport !== t) await this.disconnect(); // nie zwei Sitzungen gleichzeitig
     this.status = 'connecting';
     this.error = null;
     try {
@@ -149,7 +163,16 @@ class Connection {
       this.status = 'connected';
       hexlog.info(`Verbunden (${t.kind})`);
       await this.readAll();
+      if (!this.snapshot) {
+        // Erster Read fehlgeschlagen: nicht halb verbunden bleiben
+        const msg = this.error;
+        await this.disconnect();
+        this.status = 'error';
+        this.error = msg ?? 'Gerät antwortet nicht';
+      }
     } catch (e) {
+      await t.close().catch(() => undefined);
+      if (this.transport === t) await this.disconnect();
       this.fail(e);
     }
   }
@@ -167,9 +190,12 @@ class Connection {
         hexlog.warn(`Firmware nicht lesbar: ${(e as Error).message}`);
       }
       this.setSnapshot(await s.read(true), 'read');
+      this.error = null;
       hexlog.info(`EQ-Index ${this.snapshot!.index}${this.snapshot!.writable ? ' (Custom-PEQ)' : ' (Werkspreset – Schreiben gesperrt)'}`);
     } catch (e) {
-      this.fail(e);
+      // Lesefehler bei bestehender Verbindung: melden, aber verbunden bleiben
+      this.error = e instanceof Error ? e.message : String(e);
+      hexlog.error(`Lesen fehlgeschlagen: ${this.error}`);
     } finally {
       this.busy = false;
     }

@@ -26,6 +26,27 @@ export function shelfQToSlope(q: number, gainDb: number): number | null {
   return 1 / invS;
 }
 
+/** Umkehrung von {@link shelfQToSlope}: Slope-Form (Gerät) → RBJ-Q-Form (EAPO/AutoEq). null, wenn keine reelle Q-Form existiert. */
+export function slopeToShelfQ(s: number, gainDb: number): number | null {
+  const a = Math.pow(10, gainDb / 40);
+  if (Math.abs(gainDb) < 1e-9) return s;
+  const invQ2 = (a + 1 / a) * (1 / s - 1) + 2;
+  return invQ2 > 0 ? 1 / Math.sqrt(invQ2) : null;
+}
+
+/** Equalizer-APO-/AutoEq-Text der aktuellen Bänder (Shelf-Q in RBJ-Q-Form umgerechnet). */
+export function toEapo(bands: readonly Band[], preamp: number): string {
+  const type = { PK: 'PK', LS: 'LSC', HS: 'HSC', LP: 'LPQ', HP: 'HPQ' } as const;
+  const lines = [`Preamp: ${preamp.toFixed(1)} dB`];
+  bands.forEach((b, i) => {
+    if (b.enabled === false) return;
+    const q = b.type === 'LS' || b.type === 'HS' ? (slopeToShelfQ(b.q, b.gain) ?? 0.707) : b.q;
+    const gain = b.type === 'LP' || b.type === 'HP' ? '' : ` Gain ${b.gain.toFixed(1)} dB`;
+    lines.push(`Filter ${i + 1}: ON ${type[b.type]} Fc ${Math.round(b.freq)} Hz${gain} Q ${q.toFixed(3)}`);
+  });
+  return lines.join('\n') + '\n';
+}
+
 const NUM = /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i;
 
 function toNum(s: string, decimalComma: boolean): number | null {

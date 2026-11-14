@@ -31,6 +31,7 @@
         <span class="muted wide" title="Global Gain des Geräts (nur lesbar)">Global {(connection.snapshot.globalGainRaw / 256).toFixed(1)} dB</span>
       {/if}
       <span class="sync {app.sync}">{syncText}</span>
+      {#if connection.error}<span class="err" title={connection.error}>{connection.error}</span>{/if}
       {#if connection.kind !== 'mock'}
         <span class="chip eqhint wide" title="Ob der Custom-EQ aktiv ist, lässt sich per USB nicht lesen (getestet 14.11.2026). Nach jedem Einstecken ist er aus: beide Lautstärketasten 2 s halten, bis die LED orange leuchtet.">LED orange?</span>
       {/if}

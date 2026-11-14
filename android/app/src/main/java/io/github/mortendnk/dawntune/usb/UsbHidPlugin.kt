@@ -12,6 +12,9 @@ import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
@@ -48,6 +51,10 @@ class UsbHidPlugin : Plugin() {
     private var reader: Thread? = null
     private var pendingOpen: PluginCall? = null
     private var reopenOnResume = false
+    /** Zeitpunkt des letzten Output-Reports (Ruheerkennung vor dem Freigeben bei App-Pause). */
+    @Volatile private var lastSendAt = 0L
+    private val main = Handler(Looper.getMainLooper())
+    private var pauseRelease: Runnable? = null
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
@@ -87,16 +94,32 @@ class UsbHidPlugin : Plugin() {
         }
     }
 
-    /** Im Hintergrund das Interface freigeben, damit die Lautstärketasten (Report 0x03) wieder beim System landen. */
+    /**
+     * Im Hintergrund das Interface freigeben, damit die Lautstärketasten (Report 0x03) wieder beim System landen –
+     * aber erst nach 1,5 s ohne Output, damit eine laufende Schreibsequenz samt Read-back nie abgeschnitten wird
+     * (spätestens nach 10 s).
+     */
     override fun handleOnPause() {
-        if (conn != null) {
-            reopenOnResume = true
-            closeInternal()
-            notifyListeners("closed", JSObject().put("reason", "pause"))
+        if (conn == null) return
+        val started = SystemClock.elapsedRealtime()
+        val task = object : Runnable {
+            override fun run() {
+                if (conn == null) return
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastSendAt < 1500 && now - started < 10_000) { main.postDelayed(this, 250); return }
+                pauseRelease = null
+                reopenOnResume = true
+                closeInternal()
+                notifyListeners("closed", JSObject().put("reason", "pause"))
+            }
         }
+        pauseRelease = task
+        main.postDelayed(task, 250)
     }
 
     override fun handleOnResume() {
+        pauseRelease?.let { main.removeCallbacks(it) }
+        pauseRelease = null
         if (reopenOnResume) {
             reopenOnResume = false
             usb.deviceList.values.firstOrNull { isDawn(it) }?.let { notifyListeners("attached", describe(it)) }
@@ -207,6 +230,7 @@ class UsbHidPlugin : Plugin() {
         } catch (e: IllegalArgumentException) {
             return call.reject(e.message ?: "Frame gesperrt")
         }
+        lastSendAt = SystemClock.elapsedRealtime()
         val out = epOut
         val n = if (out != null) c.bulkTransfer(out, frame, frame.size, TIMEOUT_MS)
         else c.controlTransfer(0x21, 0x09, (0x02 shl 8) or reportId, intf?.id ?: 0, frame, frame.size, TIMEOUT_MS)

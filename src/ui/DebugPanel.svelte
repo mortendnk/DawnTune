@@ -2,6 +2,7 @@
   import { connection } from '../device/connection.svelte';
   import { hexlog, type LogEntry } from '../device/log';
   import type { Band } from '../core/types';
+  import { copyText, saveText } from '../app/export';
 
   let entries = $state<readonly LogEntry[]>([]);
   let filter = $state<'all' | 'io' | 'msg'>('all');
@@ -21,15 +22,10 @@
   const t0 = $derived(entries[0]?.t ?? 0);
 
   async function copy() {
-    await navigator.clipboard.writeText(hexlog.exportText());
+    await copyText(hexlog.exportText());
   }
-  function download() {
-    const blob = new Blob([hexlog.exportText()], { type: 'text/plain' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `dawntune-log-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+  async function download() {
+    await saveText(`dawntune-log-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`, hexlog.exportText());
   }
 
   /** Nur im Mock-Modus: Beispielprofil schreiben, um die Sequenz im Log zu sehen. */
@@ -65,6 +61,7 @@
       if (t5Original === null && r.beforeRaw !== null) t5Original = r.beforeRaw;
       const ok = r.afterRaw === r.sentRaw;
       t5Log = [...t5Log, `${label}: vorher ${fmtDb(r.beforeRaw)} → gesendet ${fmtDb(r.sentRaw)} → gelesen ${fmtDb(r.afterRaw)} ${ok ? '✓' : '✗'}`];
+      await connection.readAll(); // Statusanzeige auf den neuen Gerätezustand bringen
     } catch (e) {
       t5Log = [...t5Log, `${label}: ${(e as Error).message}`];
     } finally {

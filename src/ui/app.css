@@ -40,6 +40,11 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--fg); }
+/* Android (Capacitor, edge-to-edge) und Notch-Geräte: Inhalte nicht unter System-/Navigationsleiste */
+body {
+  padding: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)) max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px))
+    max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px)) max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+}
 button, input, select { font: inherit; color: inherit; }
 button {
   background: var(--surface-2); border: 1px solid transparent; border-radius: 8px; padding: 6px 12px; cursor: pointer;

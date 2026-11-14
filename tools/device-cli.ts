@@ -154,6 +154,39 @@ async function main(): Promise<void> {
       writeFileSync(arg, JSON.stringify(b, null, 1));
       say(table(s));
       say(`Backup → ${arg}`);
+    } else if (cmd === 'selftest') {
+      // Backup → Testprofil → Grenzwerte → Pre-Gain einzeln → Backup zurück; Wiederherstellung auch bei Fehlern.
+      const orig = await session.read(true);
+      const origHex = orig.raw.map(rawToHex);
+      const results: string[] = [];
+      const check = (name: string, ok: boolean, detail = '') => { results.push(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` – ${detail}` : ''}`); say(results[results.length - 1]!); };
+      try {
+        const t0 = performance.now();
+        const w1 = await session.write([
+          { type: 'LS', freq: 105, gain: 2.5, q: 0.7 }, { type: 'HS', freq: 10000, gain: -1.5, q: 0.7 },
+          { type: 'PK', freq: 60, gain: 1, q: 1.2 }, { type: 'PK', freq: 250, gain: -2, q: 1.4 },
+          { type: 'PK', freq: 1200, gain: 0.5, q: 0.9 }, { type: 'PK', freq: 3100, gain: -1.5, q: 2.5 },
+          { type: 'PK', freq: 6000, gain: -2.5, q: 3 }, { type: 'PK', freq: 8500, gain: 1, q: 2 },
+        ], -4.5);
+        check('Testprofil schreiben + Read-back', w1.verified, `${(performance.now() - t0).toFixed(0)} ms ${w1.problems.join('; ')}`);
+        const w2 = await session.write([
+          { type: 'LS', freq: 20, gain: -18, q: 0.1 }, { type: 'HS', freq: 10000, gain: 6, q: 0.7 },
+          { type: 'PK', freq: 20000, gain: 12, q: 10 }, { type: 'PK', freq: 20, gain: -18, q: 0.1 },
+          { type: 'LP', freq: 18000, gain: 0, q: 0.71 }, { type: 'HP', freq: 20, gain: 0, q: 0.71 },
+          { type: 'PK', freq: 1000, gain: -0.1, q: 7.07 }, { type: 'HS', freq: 8000, gain: -6, q: 1.5 },
+        ], -12);
+        check('Grenzwerte (Gain −18/+12, Q 0.1/10/7.07, LP/HP, HS +6 dB, Pre −12) + Read-back', w2.verified, w2.problems.join('; '));
+        const p = await session.writePreGainOnly(-13.7);
+        check('Pre-Gain einzeln (−13.7 dB)', p.afterRaw === p.sentRaw, `gelesen ${p.afterRaw === null ? '?' : p.afterRaw / 256} dB`);
+      } catch (e) {
+        check('Ablauf', false, (e as Error).message);
+      } finally {
+        const writes = orig.raw.map(bandWriteFromRaw);
+        const r = await session.writeBands(writes, orig.preGainRaw === null ? null : orig.preGainRaw / 256);
+        const now = (await session.read(true)).raw.map(rawToHex);
+        check('Ursprungszustand byte-genau zurück', r.verified && now.every((h, i) => h === origHex[i]), r.problems.join('; '));
+      }
+      say(`\nErgebnis: ${results.every((x) => x.startsWith('OK')) ? 'ALLE OK' : 'FEHLER'}`);
     } else if (cmd === 'restore') {
       if (!arg) throw new Error('Dateiname fehlt');
       const b = JSON.parse(readFileSync(arg, 'utf-8')) as Backup;

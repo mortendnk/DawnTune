@@ -4,7 +4,8 @@
   import { FreqGrid, responseDb } from '../core/dsp';
   import { loadIndex, loadTargetList, type ModelEntry } from '../db/db';
   import { FORM_LABEL } from '../db/search';
-  import { importText, type ImportResult } from '../io/import';
+  import { importText, toEapo, type ImportResult } from '../io/import';
+  import { copyText, saveText } from '../app/export';
 
   let targets = $state<{ id: string; name: string }[]>([]);
   let models = $state<ModelEntry[]>([]);
@@ -76,16 +77,23 @@
     else await app.refit();
   }
 
-  async function save() {
-    const name = prompt('Name für das eigene Profil', app.current.name || 'Mein Profil');
-    if (name) await app.saveCustom(name);
+  let saveName = $state<string | null>(null);
+  function startSave() {
+    saveName = app.current.name && app.current.origin !== 'device' ? app.current.name : 'Mein Profil';
   }
-  function exportBackup() {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([app.backup()], { type: 'application/json' }));
-    a.download = `dawntune-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+  async function confirmSave() {
+    const name = saveName?.trim();
+    saveName = null;
+    if (!name) return;
+    await app.saveCustom(name);
+    note = `„${name}“ gespeichert.`;
+  }
+  async function exportBackup() {
+    try {
+      await saveText(`dawntune-backup-${new Date().toISOString().slice(0, 10)}.json`, app.backup(), 'application/json');
+    } catch (err) {
+      note = `Backup: ${(err as Error).message}`;
+    }
   }
   async function importBackup(e: Event) {
     const f = (e.currentTarget as HTMLInputElement).files?.[0];
@@ -93,13 +101,13 @@
     if (!f) return;
     try { await app.restore(await f.text()); note = 'Sicherung wiederhergestellt.'; } catch (err) { note = (err as Error).message; }
   }
-  function exportEapo() {
-    const lines = [`Preamp: ${app.current.preamp.toFixed(1)} dB`, ...app.current.bands.map((b, i) => {
-      const t = { PK: 'PK', LS: 'LSC', HS: 'HSC', LP: 'LPQ', HP: 'HPQ' }[b.type];
-      return `Filter ${i + 1}: ON ${t} Fc ${b.freq} Hz Gain ${b.gain.toFixed(1)} dB Q ${b.q.toFixed(2)}`;
-    })];
-    navigator.clipboard.writeText(lines.join('\n') + '\n# Shelf-Q in Slope-Form (Dawn Pro 2)');
-    note = 'Als Text in die Zwischenablage kopiert.';
+  async function exportEapo() {
+    try {
+      await copyText(toEapo(app.current.bands, app.current.preamp));
+      note = 'Als Equalizer-APO-Text kopiert (Shelf-Q in RBJ-Form umgerechnet).';
+    } catch (err) {
+      note = `Kopieren: ${(err as Error).message}`;
+    }
   }
 </script>
 
@@ -148,7 +156,7 @@
 
   <div class="tools">
     <button onclick={() => fileInput?.click()}>Importieren …</button>
-    <button onclick={save}>Speichern</button>
+    <button onclick={startSave}>Speichern</button>
     <button class="ghost" onclick={exportEapo} title="Equalizer-APO-Format">Kopieren</button>
     <span class="spacer"></span>
     <button class="ghost" onclick={exportBackup}>Backup</button>
@@ -167,6 +175,14 @@
         <div class="row"><button class="primary" onclick={asTarget}>Als Target</button><button onclick={asMeasurement}>Als Messung</button><button class="ghost" onclick={() => (pending = null)}>Abbrechen</button></div>
       {/if}
     </div>
+  {/if}
+  {#if saveName !== null}
+    <form class="savebox" onsubmit={(e) => { e.preventDefault(); void confirmSave(); }}>
+      <!-- svelte-ignore a11y_autofocus -->
+      <input type="text" bind:value={saveName} aria-label="Profilname" autofocus onkeydown={(e) => e.key === 'Escape' && (saveName = null)} />
+      <button class="primary" type="submit">OK</button>
+      <button class="ghost" type="button" onclick={() => (saveName = null)}>Abbrechen</button>
+    </form>
   {/if}
   {#if note}<p class="note">{note}</p>{/if}
 
@@ -200,6 +216,8 @@
   .pending { background: var(--surface); border-radius: var(--radius); padding: 10px 12px; }
   .pending p { margin: 0 0 8px; }
   .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .savebox { display: flex; gap: 6px; }
+  .savebox input { flex: 1; }
   .note { margin: 0; font-size: 13px; color: var(--muted); }
   .own summary { cursor: pointer; color: var(--muted); }
   .ownrow { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; }

@@ -117,3 +117,25 @@ Filter 10: ON HSC Fc 10000 Hz Gain -1.1 dB Q 0.70`;
     expect(r.bands[1]!.q).toBeCloseTo(1, 2);
   });
 });
+
+describe('EAPO-Export', () => {
+  it('Hin- und Rückweg ergibt dieselben Bänder (Shelf-Q exakt umgerechnet)', async () => {
+    const { toEapo, slopeToShelfQ } = await import('../src/io/import');
+    const bands = [
+      { type: 'LS' as const, freq: 105, gain: 4.5, q: 0.7 }, { type: 'HS' as const, freq: 10000, gain: -2, q: 0.7 },
+      { type: 'PK' as const, freq: 1000, gain: -3, q: 1.41 }, { type: 'LP' as const, freq: 18000, gain: 0, q: 0.71 },
+    ];
+    const text = toEapo(bands, -4.5);
+    expect(text).toMatch(/^Preamp: -4\.5 dB/);
+    expect(text).toMatch(/LSC Fc 105 Hz Gain 4\.5 dB Q 0\.589/);
+    const back = importText(text, grid);
+    if (back.kind !== 'peq') throw new Error(back.kind);
+    expect(back.preamp).toBe(-4.5);
+    back.bands.forEach((b, i) => {
+      expect(b.type).toBe(bands[i]!.type);
+      expect(b.freq).toBe(bands[i]!.freq);
+      expect(b.q).toBeCloseTo(bands[i]!.q, 2);
+    });
+    expect(slopeToShelfQ(1, 6)).toBeCloseTo(Math.SQRT1_2, 6);
+  });
+});
