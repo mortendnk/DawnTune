@@ -13,6 +13,8 @@ Referenzen liegen in `./ref` (nicht im Build, per `.gitignore` ausgeschlossen). 
 
 ## Erkenntnisse aus den Referenzen (vor dem Code festgehalten)
 
+**Anzeige-Abtastrate:** Contour hat gemessen, dass der Dawn die Register bei der Stream-Rate spielt (48 kHz passt, 96 kHz verfehlt LP um 10.8 dB). Anzeige/Optimierer rechnen daher bei 48 kHz, die Gerätebytes bei 96 kHz.
+
 **Protokoll (Contour `MoondropCodec.kt`, `MoondropSession.kt`, `PROTOCOL.md` §Dawn Pro 2, `devices/moondrop-dawn-pro-2.json`)**
 - Match: `35D8:011D` **und** USB-Name exakt `DAWN PRO2`. `DAWN PRO 2` (mit Leerzeichen) = WalkPlay, nicht matchen.
 - Report `0x4B`, 63 Byte Payload in beide Richtungen (Deskriptor im Contour-Testordner). `0x54` nie, `0x03` ignorieren.
@@ -45,18 +47,18 @@ Referenzen liegen in `./ref` (nicht im Build, per `.gitignore` ausgeschlossen). 
 - [x] PLAN.md, Git-Repo, `.gitignore` (ref/, node_modules, dist, android/build)
 
 ### M1 – Projektgerüst (a)
-- [ ] Vite + TypeScript strict + Svelte 5, Ordner `src/{core,transport,ui,worker}`
-- [ ] Vitest, ESLint (flat config, typescript-eslint, svelte), Prettier
-- [ ] PWA: Manifest, Service Worker (vite-plugin-pwa), Icons
-- [ ] NOTICE / THIRD_PARTY_NOTICES (Contour Apache-2.0, devicePEQ 0BSD, AutoEq MIT)
+- [x] Vite 8 + TypeScript 6 strict + Svelte 5 (`src/core`, `src/ui`; weitere Ordner bei Bedarf)
+- [x] Vitest, ESLint (flat config, typescript-eslint, svelte), svelte-check
+- [x] PWA: Manifest, Service Worker (vite-plugin-pwa), SVG-Icon (PNG-Icons folgen mit der UI)
+- [x] LICENSE (Apache-2.0), NOTICE, THIRD_PARTY_NOTICES
 
 ### M2 – Protokoll-Codec (b) – `src/core/`
-- [ ] `dsp.ts`: RBJ PK/LS/HS(Slope)/LP/HP @96 kHz, Frequenzgang auf Gitter (cos-Cache), `jsRound`, `toInt32`
-- [ ] `codec.ts`: Frame-Builder (Reads, Band, Commit, Gains, Select, Save), Parser (Index, Band, Gain, Version), `planFor` mit Grenzprüfung, `writeSteps` mit Pacing, `matches` für Read-back
-- [ ] `allowlist.ts`: `requireSendable(payload)` – einzige Pforte vor jedem `sendReport`; Report-ID ≠ 0x4B wird abgelehnt
-- [ ] Golden-Tests byte-genau: Hub-Write-Cfg-Sequenz, Read-Log-Replay, Shelf-Q-Register, Gain-Frames, Q30-Überlauf/Shelf ohne reelle Lösung abgelehnt, verbotene Frames (`01 05 01 04`, `01 FF`, `01 17`, `01 04`, Report `0x54`, unbekannte OP/CMD) abgelehnt
-- [ ] Prüfen, ob unsere `computeIir` die Hub-Koeffizienten aus Q 0.71 / Read-Log aus Q 0.707 bit-genau reproduziert (sonst Abweichung dokumentieren)
-- [ ] Optional: zusätzliche Vektoren durch Ausführen von Contours `:core:test` erzeugen (JDK 8 vorhanden, Gradle braucht ggf. JDK 17 → nur falls ohne Aufwand)
+- [x] `dsp.ts`: RBJ PK/LS/HS(Slope)/LP/HP @96 kHz, Frequenzgang auf Gitter (cos-Cache), `jsRound`, `toInt32`
+- [x] `codec.ts`: Frame-Builder (Reads, Band, Commit, Gains, Select, Save), Parser (Index, Band, Gain, Version), `planFor` mit Grenzprüfung, `writeSteps` mit Pacing, `matches` für Read-back
+- [x] `allowlist.ts`: `requireSendable(reportId, payload)` – einzige Pforte vor jedem `sendReport`; Report-ID ≠ 0x4B wird abgelehnt
+- [x] Golden-Tests byte-genau: Hub-Write-Cfg-Sequenz, Read-Log-Replay, Shelf-Q-Register, Gain-Frames, Q30-Überlauf/Shelf ohne reelle Lösung abgelehnt, verbotene Frames (`01 05 01 04`, `01 FF`, `01 17`, `01 04`, Report `0x54`, unbekannte OP/CMD) abgelehnt
+- [x] Koeffizienten bit-genau: Hub und Gerät rechnen f64 @96 kHz mit dem **ungerundeten Eingabe-Q** (0.71, 0.707, 0.8, 2), nur das Register ist gerundet. Mit Register/256 als Q passen sie nicht. Eingabewerte in `tests/vectors/dawn-pro-2.json`; die komplette Hub-Sequenz entsteht aus ihnen byte-genau.
+- [ ] ~~Zusätzliche Vektoren aus Contours `:core:test`~~ – entfällt, die echten Mitschnitte decken Frames und Koeffizienten ab
 
 ### M3 – Transport & Session (c)
 - [ ] `HidTransport`-Interface `{ open(), send(reportId, payload), onReport(cb), close() }` + Adapter-Interface für spätere WalkPlay-Variante (nicht implementiert)
