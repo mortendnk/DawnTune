@@ -1,7 +1,7 @@
 {
   "name": "dawntune",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.1",
   "description": "Lokaler EQ-Controller für den Moondrop Dawn Pro 2 (WebHID + Android)",
   "license": "Apache-2.0",
   "type": "module",
@@ -15,7 +15,8 @@
     "test:watch": "vitest",
     "android:sync": "npm run build && cap sync android",
     "android:release": "npm run android:sync && cd android && gradlew.bat assembleRelease",
-    "android:test": "cd android && gradlew.bat :app:testDebugUnitTest"
+    "android:test": "cd android && gradlew.bat :app:testDebugUnitTest",
+    "package:web": "npm run build && node tools/package-web.mjs"
   },
   "devDependencies": {
     "@capacitor/android": "^8.6.2",

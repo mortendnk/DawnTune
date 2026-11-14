@@ -37,6 +37,13 @@ export async function kvSet(key: string, value: unknown): Promise<void> {
   await tx('readwrite', (s) => s.put(JSON.parse(JSON.stringify(value)) as unknown, key));
 }
 
+/** Löscht alle gespeicherten App-Daten (eigene Profile/Targets, Recents, Einstellungen, letztes Profil). */
+export async function kvClear(): Promise<void> {
+  const db = await open();
+  if (!db) { memory.clear(); return; }
+  await tx('readwrite', (s) => s.clear());
+}
+
 export async function kvAll(): Promise<Record<string, unknown>> {
   const db = await open();
   if (!db) return Object.fromEntries(memory);

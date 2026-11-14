@@ -79,6 +79,7 @@
   }
 
   let saveName = $state<string | null>(null);
+  let confirmReset = $state(false);
   function startSave() {
     saveName = app.current.name && app.current.origin !== 'device' ? app.current.name : 'Mein Profil';
   }
@@ -159,6 +160,7 @@
     <button onclick={() => fileInput?.click()}>Importieren …</button>
     <button onclick={startSave}>Speichern</button>
     <button class="ghost" onclick={exportEapo} title="Equalizer-APO-Format">Kopieren</button>
+    <button class="ghost" onclick={() => (confirmReset = true)} title="Alle Bänder 0 dB, Preamp und Pegel 0 dB">Zurücksetzen</button>
     <span class="spacer"></span>
     <button class="ghost" onclick={exportBackup}>Backup</button>
     <button class="ghost" onclick={() => backupInput?.click()}>Wiederherstellen</button>
@@ -175,6 +177,15 @@
         <p>„{pending.name}“ ist eine Frequenzkurve.{#if pending.result.warnings.length} <span class="muted">{pending.result.warnings.join(' ')}</span>{/if}</p>
         <div class="row"><button class="primary" onclick={asTarget}>Als Target</button><button onclick={asMeasurement}>Als Messung</button><button class="ghost" onclick={() => (pending = null)}>Abbrechen</button></div>
       {/if}
+    </div>
+  {/if}
+  {#if confirmReset}
+    <div class="pending">
+      <p>EQ auf <b>flach</b> zurücksetzen? Alle 8 Bänder 0 dB, Preamp und Pegel 0 dB{app.settings.autoSend ? ' – wird sofort aufs Gerät geschrieben' : ''}. Rückgängig mit Strg+Z.</p>
+      <div class="row">
+        <button class="primary" onclick={() => { confirmReset = false; app.resetFlat(); note = 'EQ zurückgesetzt.'; }}>Zurücksetzen</button>
+        <button class="ghost" onclick={() => (confirmReset = false)}>Abbrechen</button>
+      </div>
     </div>
   {/if}
   {#if saveName !== null}

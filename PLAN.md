@@ -141,7 +141,10 @@ Referenzen liegen in `./ref` (nicht im Build, per `.gitignore` ausgeschlossen). 
 - [x] Android-Emulator (API 36, Pixel 7): App startet, Safe-Area/Systemleisten korrekt, Plugin `list()` ohne USB fehlerfrei, Mock-Ablauf Suche → Enter → Senden → grün
 - [x] Review-Runde 2 (zweiter unabhängiger Reviewer: Fixes aus Runde 1 bestätigt, 12 neue Befunde, alle behoben): `unsent` wird bei Synchronität gelöscht (No-op-Geste überschreibt kein extern geändertes Gerät), Android-Plugin mit Sitzungsnummer und Lock (kein Schließen einer neuen Sitzung, kein Senden auf geschlossener Verbindung), Verbindungsaufbau mit 15-s-Sperrzeit, PWA precacht DB-Index/Meta/Targets (Offline beim ersten Start), Fit-Eingaben validiert (kein NaN), Worker-Fehler abgefangen, Import-Status ehrlich, Suche/Pfeiltasten, Pinch bleibt beim gewählten Band, Klick ohne Bewegung erzeugt keinen Undo-Eintrag, Export-Abbruch abgefangen
 - [x] Prüfrunde 2: 166 Unit-Tests, Typen, Lint, Build, Kotlin-Tests, Debug- und Release-APK, Geräte-Selbsttest am Dongle **zweimal** hintereinander bestanden, Release-APK im Emulator (Start, Mock, Suche → Senden → grün, Hintergrund/Rückkehr ohne Absturz)
-- [ ] Am Handy mit echtem Dongle (Nutzer)
+- [x] Am Handy mit echtem Dongle (Nutzer, 14.11.2026): Erkennung, Suche, Auswahl und EQ funktionieren
+- [x] Reset-Funktion (Nutzerwunsch): EQ flach inkl. Preamp/Pegel mit Rückfrage und Undo; App-Daten löschen im Debug-Panel
+- [x] Web-Deploy für Proxmox-LXC: `npm run package:web` → Tarball mit `install.sh` (Caddy, HTTPS über interne CA, CA-Download, Cache-Header, Update-fähig, HTTP-Modus für vorhandenen Reverse-Proxy), `deploy/lxc/README.md`. Geprüft: Skriptsyntax, erzeugte Konfiguration beider Modi, Paket ausgeliefert → Service Worker aktiv, Offline-Suche bei gestopptem Server. **Nicht geprüft:** echter Lauf in einem LXC und mit Caddy (lokaler Caddy-Download wurde von der Berechtigungsprüfung abgelehnt); das Skript validiert die Konfiguration vor dem Ersetzen.
+- Version 1.0.1 (Android versionCode 2)
 
 ## Risiken
 | Risiko | Gegenmaßnahme |

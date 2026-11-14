@@ -12,7 +12,7 @@ import { hexlog } from '../device/log';
 import { NotWritableError, type Snapshot } from '../device/session';
 import { fitCurveAsync, fitProfileAsync } from '../opt/client';
 import type { FitOptions } from '../opt/optimizer';
-import { kvGet, kvSet } from './storage';
+import { kvClear, kvGet, kvSet } from './storage';
 
 export type Origin = 'none' | 'device' | 'db' | 'import' | 'custom' | 'manual';
 
@@ -440,6 +440,21 @@ class AppState {
     } finally {
       if (seq === this.fitSeq) this.fitting = false;
     }
+  }
+
+  /** Reset: alle 8 Bänder neutral (PK 0 dB, Q 0.707, Gerätefrequenzen), Preamp und Pegel 0 dB – wird wie jede Änderung gesendet. Undo möglich. */
+  resetFlat(): void {
+    this.pushHistory();
+    this.selectSeq++;
+    this.setCurrent({ name: 'Flach (zurückgesetzt)', origin: 'manual', bands: neutralBands(), preamp: 0, opts: {} });
+    this.settings.level = 0;
+    void kvSet('settings', $state.snapshot(this.settings));
+    this.changed();
+  }
+
+  /** Löscht alle App-Daten auf diesem Gerät/Browser (Profile auf dem DAC bleiben unberührt). */
+  async clearAppData(): Promise<void> {
+    await kvClear();
   }
 
   applyImportedBands(bands: Band[], preamp: number | null, name: string): void {

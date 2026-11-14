@@ -89,6 +89,23 @@ describe('App-Zustand', () => {
     expect(mock.saves).toBe(savesBefore); // nichts überschrieben
   }, 15000);
 
+  it('Zurücksetzen: flache Bänder, Preamp und Pegel 0 dB auf dem Gerät; Undo stellt wieder her', async () => {
+    await connectMock();
+    await until(() => app.sync === 'synced');
+    app.beginEdit();
+    app.setBand(1, { gain: 5 });
+    app.setPreamp(-5);
+    await until(() => app.sync === 'synced' && mock.preGainRaw === -5 * 256, 8000);
+    app.resetFlat();
+    await until(() => app.sync === 'synced' && mock.preGainRaw === 0, 8000);
+    expect(app.current.bands.every((b) => b.type === 'PK' && b.gain === 0)).toBe(true);
+    expect(deviceBands(mock)).toBe(currentBands());
+    expect(app.settings.level).toBe(0);
+    app.undo();
+    expect(app.current.bands[1]!.gain).toBe(5);
+    await until(() => app.sync === 'synced', 8000);
+  }, 25000);
+
   it('Pegel live: nur 01 23 beim Ziehen, danach genau ein Speichern', async () => {
     await connectMock();
     await until(() => app.sync === 'synced');

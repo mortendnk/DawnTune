@@ -3,6 +3,7 @@
   import { hexlog, type LogEntry } from '../device/log';
   import type { Band } from '../core/types';
   import { copyText, saveText } from '../app/export';
+  import { app } from '../app/state.svelte';
 
   let entries = $state<readonly LogEntry[]>([]);
   let filter = $state<'all' | 'io' | 'msg'>('all');
@@ -71,6 +72,13 @@
     } finally {
       t5Busy = false;
     }
+  }
+
+  let confirmClear = $state(false);
+  async function clearData() {
+    confirmClear = false;
+    await app.clearAppData();
+    location.reload();
   }
 
   const fmtQ = (b: Band) => b.q.toFixed(3);
@@ -145,6 +153,13 @@
     <label><input type="radio" bind:group={filter} value="msg" /> Meldungen</label>
     <label><input type="checkbox" bind:checked={autoscroll} /> mitlaufen</label>
     <span class="spacer"></span>
+    {#if confirmClear}
+      <span class="err">Eigene Profile, Targets, Verlauf und Einstellungen löschen?</span>
+      <button onclick={clearData}>Ja, löschen</button>
+      <button onclick={() => (confirmClear = false)}>Abbrechen</button>
+    {:else}
+      <button onclick={() => (confirmClear = true)} title="Löscht alle in dieser App gespeicherten Daten (nicht den EQ auf dem Gerät)">App-Daten löschen</button>
+    {/if}
     <button onclick={copy}>Kopieren</button>
     <button onclick={download}>Exportieren</button>
     <button onclick={() => hexlog.clear()}>Leeren</button>

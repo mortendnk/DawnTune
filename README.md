@@ -33,7 +33,20 @@ Ohne Gerät: **„Mock“** startet ein simuliertes Gerät.
 
 **Pegel:** Der große Regler senkt den Pegel digital über den Pre-Gain des Geräts. Beim Ziehen wirkt er sofort; 1,5 s nach dem Loslassen wird einmal gespeichert, damit er ein Abstecken überlebt.
 
+**Zurücksetzen:** „Zurücksetzen“ im Profilbereich stellt alle Bänder auf 0 dB, Preamp und Pegel auf 0 dB und schreibt das aufs Gerät (rückgängig mit Strg+Z). „App-Daten löschen“ im ⌗-Panel entfernt eigene Profile, Targets, Verlauf und Einstellungen.
+
 **Custom-EQ:** Ob er aktiv ist (LED orange), kann die App nicht auslesen, und nach jedem Einstecken ist er aus. Die Statuszeile erinnert daran („LED orange?“).
+
+### Auf einem Heimserver betreiben (Proxmox-LXC)
+
+```bash
+npm run package:web
+```
+
+Das erzeugt `release/dawntune-web-<version>.tar.gz` mit der gebauten App und `install.sh`. Das Skript richtet in einem
+Debian-/Ubuntu-Container Caddy mit **HTTPS** ein (interne CA; WebHID funktioniert nur über HTTPS). Schritt-für-Schritt-Anleitung
+für Container, Installation, CA-Import unter Windows und Betrieb hinter einem vorhandenen Reverse-Proxy:
+[`deploy/lxc/README.md`](deploy/lxc/README.md).
 
 ### Als App installieren (PWA)
 
