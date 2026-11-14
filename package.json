@@ -16,7 +16,8 @@
     "android:sync": "npm run build && cap sync android",
     "android:release": "npm run android:sync && cd android && gradlew.bat assembleRelease",
     "android:test": "cd android && gradlew.bat :app:testDebugUnitTest",
-    "package:web": "npm run build && node tools/package-web.mjs"
+    "package:web": "npm run build && node tools/package-web.mjs",
+    "deploy:pve": "node tools/deploy-pve.mjs"
   },
   "devDependencies": {
     "@capacitor/android": "^8.6.2",

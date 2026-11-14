@@ -3,6 +3,21 @@
 Dieses Paket enthält die fertig gebaute Web-App (`www/`) und `install.sh`. Das Skript richtet **Caddy** mit **HTTPS** ein.
 HTTPS ist Pflicht: Chrome und Edge erlauben den Zugriff auf den Dongle (WebHID) nur über HTTPS oder `localhost`.
 
+## Schnellweg: ein Befehl vom PC (im Projektordner)
+
+```bash
+npm run deploy:pve -- <IP-des-Proxmox-Hosts>
+```
+
+Baut das Paket, kopiert es per `scp` auf den Host und führt dort `pve-deploy.sh` aus: legt beim ersten Mal einen Container
+`dawntune` an (Debian 12, DHCP, Autostart), bei späteren Aufrufen wird nur aktualisiert. Ohne SSH-Schlüssel fragt ssh zweimal
+nach dem root-Passwort des Hosts. Optionen hinten anhängen, z. B. `CTID=150`, `BRIDGE=vmbr1`,
+`NET="ip=192.168.1.50/24,gw=192.168.1.1"`, `DAWNTUNE_HOSTS="dawntune.lan 192.168.1.50"` oder `DAWNTUNE_MODE=http`.
+
+Danach weiter mit Schritt 3 (CA einmalig importieren).
+
+## Manuell
+
 ## 1. Container anlegen (Proxmox-Shell)
 
 Debian-12-Template, 1 Kern, 256 MB RAM und 2 GB Disk reichen. `<ID>` und die Bridge an dein Netz anpassen:

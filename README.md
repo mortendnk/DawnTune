@@ -39,6 +39,14 @@ Ohne Gerät: **„Mock“** startet ein simuliertes Gerät.
 
 ### Auf einem Heimserver betreiben (Proxmox-LXC)
 
+Ein Befehl vom PC (baut, kopiert, legt den Container an bzw. aktualisiert ihn):
+
+```bash
+npm run deploy:pve -- <IP-des-Proxmox-Hosts>
+```
+
+Nur das Paket bauen:
+
 ```bash
 npm run package:web
 ```
