@@ -120,16 +120,19 @@ Referenzen liegen in `./ref` (nicht im Build, per `.gitignore` ausgeschlossen). 
   - [x] Target-CSV-Import → 8-Band-Fit in 14 ms
   - [x] Mock-Modus, Debug-Panel mit TX/RX-Hexlog
   - [~] Android: Einstecken öffnet die App (Intent-Filter umgesetzt, **am Gerät ungeprüft**), gleiche Frames (gemeinsamer Codec + Vektoren), `assembleRelease` baut
-  - [ ] Am echten Dawn Pro 2: T1–T4 stehen aus
+  - [x] Am echten Dawn Pro 2: T1–T5 bestanden (siehe Gerätetests)
 
 ---
 
-## Gerätetests (macht der Nutzer; Anleitungen kommen jeweils kurz)
-- [ ] T1 Variante + Collections loggen (Abschnitt 0) – nur lesen
-- [ ] T2 Vollständiger Read (Index, Bänder, Global Gain, Pre-Gain-Antwortlayout, Firmware) – nur lesen
-- [ ] T3 `80 0F 00` & alle Reads mit Custom-EQ an vs. aus (offener Punkt 2) – nur lesen
-- [ ] T4 Erster Write (Hub-Sequenz) + Read-back + Replug
-- [ ] T5 Pre-Gain live ohne `01 01 00`? (offener Punkt 3) – Testbereich im Debug-Panel eingebaut (`DawnSession.writePreGainOnly`: nur `01 23 02 lo hi`, vorher/nachher `80 23 00`, nur auf Index 7/9), am Mock geprüft; wartet auf Durchführung am Gerät
+## Gerätetests (14.11.2026, Dawn Pro 2 FW 1.5 am PC, `tools/device-cli.ts` über node-hid, Logs in `research/device-runs/`)
+- [x] **T1 Variante:** „DAWN PRO2“, 35D8:011D, Interface 0, Usage Page 0x0C → native Variante. Firmware-Antwort `80 0C 00 31 2E 35` = „1.5“ (erstes belegtes Antwortformat).
+- [x] **T2 Lesen:** EQ-Index 9 (Custom-PEQ), 8× PK 0 dB Q-Reg 182 auf 20/54/144/386/1036/2779/7455/20000 Hz, Global 0 dB, Pre-Gain `80 23 02 00 00`. Kompletter Read ≈ 90 ms, Antworten nach ≈ 4 ms. Backup: `research/device-runs/backup-original.json`.
+- [x] **T3 Custom-EQ-Schalter:** Tastenkombi orange → rot ändert **keinen** Lesewert (Index, Bänder, Global, Pre-Gain identisch). Zustand per HID nicht lesbar → Hinweis in der UI (Banner + „LED orange?“-Chip). Kein Write-Experiment.
+- [x] **T4 Write:** Hub-Sequenz (13 Frames, Tag 07) landet in Bank 9, Read-back byte-genau inkl. Koeffizienten, Pre-Gain −4,5 dB als `80 FB` gelesen (Format belegt), 1,2 s inkl. Reads. **Überlebt Abstecken.**
+- [x] **T5 Pre-Gain einzeln:** `01 23 02 00 FA` ohne Save → Register sofort −6 dB (unabhängig zurückgelesen), Bänder unverändert. **Flüchtig:** nach Abstecken wieder der gespeicherte Wert (−4,5 dB). Hörbarkeit nicht gemessen (kein Mikrofon). → Pegelregler: live per `01 23`, 1,5 s nach dem Loslassen eine volle Sequenz mit Save.
+- [x] Ursprungszustand danach per `restore` byte-genau wiederhergestellt (Pre-Gain 0 dB, flach).
+- [ ] Android am Handy (Einstecken öffnet App, gleiche Abläufe) – vom Nutzer
+- [ ] Akustisch: wirkt `01 23` sofort hörbar? (vom Nutzer, beim Ziehen des Pegelreglers)
 
 ## Risiken
 | Risiko | Gegenmaßnahme |

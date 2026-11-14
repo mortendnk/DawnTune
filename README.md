@@ -31,6 +31,10 @@ Dann <http://localhost:5173> in **Chrome oder Edge** öffnen (WebHID braucht ein
 
 Ohne Gerät: **„Mock“** startet ein simuliertes Gerät.
 
+**Pegel:** Der große Regler senkt den Pegel digital über den Pre-Gain des Geräts. Beim Ziehen wirkt er sofort; 1,5 s nach dem Loslassen wird einmal gespeichert, damit er ein Abstecken überlebt.
+
+**Custom-EQ:** Ob er aktiv ist (LED orange), kann die App nicht auslesen, und nach jedem Einstecken ist er aus. Die Statuszeile erinnert daran („LED orange?“).
+
 ### Als App installieren (PWA)
 
 ```bash
@@ -128,6 +132,8 @@ npm run lint
 | `src/ui`, `src/app` | Oberfläche und App-Zustand |
 | `android/` | Capacitor-Projekt, `usb/UsbHidPlugin.kt`, `usb/DawnAllowlist.kt` |
 | `tools/build-profiles.py` | Profil-Pipeline |
+| `tools/device-cli.ts` | Gerät direkt vom PC testen (node-hid, gleiche Session und Allowlist): `info`, `read`, `backup`, `restore`, `write-test`, `pregain`, `monitor` |
+| `research/device-runs` | Logs und Backup der Gerätetests vom 14.11.2026 |
 | `tests/vectors` | Testvektoren (Hub-Mitschnitt, Read-Log, Allowlist) für TS und Kotlin |
 
 ### Profil-DB neu erzeugen

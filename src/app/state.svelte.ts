@@ -40,7 +40,7 @@ export interface Settings {
   autoSend: boolean; theme: 'dark' | 'light'; hintDone: boolean; showDebug: boolean;
   /** Pegel (dB ≤ 0): Offset auf den Profil-Preamp; ans Gerät geht Pre-Gain = Preamp + Pegel. */
   level: number;
-  /** true = Pegel live nur per `01 23` ohne Flash-Save (erst nach positivem Gerätetest T5 sinnvoll). */
+  /** true = Pegel wirkt sofort per `01 23` (flüchtig, T5 14.11.2026); gespeichert wird 1,5 s nach dem Loslassen. */
   levelLive: boolean;
 }
 export interface CustomProfile { id: string; name: string; bands: Band[]; preamp: number; measurement?: number[]; targetName?: string; target?: number[]; opts?: FitOptions }
@@ -79,7 +79,7 @@ class AppState {
   syncMessage = $state<string | null>(null);
   lastFitMs = $state<number | null>(null);
   fitting = $state(false);
-  settings = $state<Settings>({ autoSend: true, theme: 'dark', hintDone: false, showDebug: false, level: 0, levelLive: false });
+  settings = $state<Settings>({ autoSend: true, theme: 'dark', hintDone: false, showDebug: false, level: 0, levelLive: true });
   recents = $state<Recent[]>([]);
   customProfiles = $state<CustomProfile[]>([]);
   customTargets = $state<CustomTarget[]>([]);
@@ -176,6 +176,7 @@ class AppState {
       const r = await session.write($state.snapshot(this.current.bands), this.effectivePreamp);
       connection.setSnapshot(r.after, 'write');
       if (r.verified) {
+        this.needsPersist = false;
         this.deviceKey = this.currentKeyFor(r.after.preGainRaw === null);
         this.sync = 'synced';
         this.syncMessage = r.after.preGainRaw === null ? 'Bänder bestätigt, Pre-Gain nicht lesbar' : null;
@@ -299,8 +300,9 @@ class AppState {
   // ---- Pegel -------------------------------------------------------------------------------------------------------
 
   /**
-   * Pegelregler. Standard: Senden erst nach 500 ms Ruhe mit der vollen Hub-Sequenz (ein Flash-Write pro Geste).
-   * Live-Modus (nach Gerätetest T5): nur `01 23` ohne Flash-Save, kurz entprellt.
+   * Pegelregler. Live (Standard): während der Geste nur `01 23` (wirkt sofort, ist aber flüchtig – Gerätetest T5),
+   * 1,5 s nach dem Loslassen einmal die volle Hub-Sequenz mit Save, damit der Pegel ein Abstecken überlebt.
+   * Ohne Live: nur die volle Sequenz nach 500 ms Ruhe. In beiden Fällen ein Flash-Write pro Geste.
    */
   setLevel(db: number, commit: boolean): void {
     this.settings.level = Math.round(Math.max(PREAMP_MIN_UI, Math.min(0, db)) * 10) / 10;
@@ -311,8 +313,17 @@ class AppState {
     if (!commit) return;
     void kvSet('settings', $state.snapshot(this.settings));
     this.updateSync();
-    if (!this.settings.levelLive && this.settings.autoSend) this.scheduleSend(500);
+    if (!this.settings.autoSend) return;
+    if (!this.settings.levelLive) { this.scheduleSend(500); return; }
+    if (this.persistTimer) clearTimeout(this.persistTimer);
+    this.persistTimer = setTimeout(() => {
+      this.persistTimer = null;
+      if (this.needsPersist) void this.send(true);
+    }, 1500);
   }
+  private persistTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Live-Pegel wurde gesendet, aber noch nicht gespeichert. */
+  private needsPersist = false;
 
   private async sendLevelLive(): Promise<void> {
     const session = connection.session;
@@ -321,6 +332,7 @@ class AppState {
     if (this.deviceKey?.endsWith(`|${want}`)) return; // schon auf dem Gerät
     try {
       const r = await session.writePreGainOnly(this.effectivePreamp);
+      this.needsPersist = true;
       if (this.deviceKey && r.afterRaw !== null) this.deviceKey = `${this.deviceKey.split('|')[0]}|${r.afterRaw}`;
       this.updateSync();
     } catch (e) {

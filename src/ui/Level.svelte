@@ -19,7 +19,7 @@
   />
   <div class="foot muted">
     <span>digital über Pre-Gain (gesamt {app.effectivePreamp.toFixed(1)} dB)</span>
-    <label title="Nur aktivieren, wenn Gerätetest T5 gezeigt hat, dass der Pre-Gain ohne Speichern sofort wirkt. Sonst wird nach 500 ms Ruhe einmal gespeichert.">
+    <label title="Live: wirkt sofort beim Ziehen, gespeichert wird 1,5 s nach dem Loslassen. Aus: erst nach dem Loslassen senden.">
       <input type="checkbox" checked={app.settings.levelLive} onchange={(e) => app.setSetting('levelLive', (e.currentTarget as HTMLInputElement).checked)} />
       live
     </label>

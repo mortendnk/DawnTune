@@ -52,7 +52,7 @@
 
 {#if connection.status === 'connected' && !app.settings.hintDone}
   <div class="hint">
-    <span><b>Custom-EQ am Gerät aktivieren:</b> beide Lautstärketasten 2 s halten, bis die LED orange leuchtet (nach jedem Einstecken aus).</span>
+    <span><b>Custom-EQ am Gerät aktivieren:</b> beide Lautstärketasten 2 s halten, bis die LED orange leuchtet. Nach jedem Einstecken ist er aus, und die App kann den Zustand nicht auslesen.</span>
     <button class="ghost" onclick={() => app.setSetting('hintDone', true)}>Erledigt</button>
   </div>
 {/if}
