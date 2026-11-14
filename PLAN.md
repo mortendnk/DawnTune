@@ -1,0 +1,118 @@
+# DawnTune – Plan
+
+Verbindliche Spezifikation: `TASK.md`. Dieser Plan wird mit Häkchen fortgeschrieben.
+Referenzen liegen in `./ref` (nicht im Build, per `.gitignore` ausgeschlossen). Bei Abweichungen gilt Contour.
+
+| Referenz | Commit | Lizenz |
+|---|---|---|
+| Chronosauros/contour | `95d592d` (12.11.2026) | Apache-2.0 (NOTICE übernehmen) |
+| jeromeof/devicePEQ | `0617f38` (26.08.2026) | 0BSD |
+| jaakkopasanen/AutoEq | `7ae0f56` (20.07.2025), Sparse: `measurements targets autoeq dbtools` | MIT |
+
+---
+
+## Erkenntnisse aus den Referenzen (vor dem Code festgehalten)
+
+**Protokoll (Contour `MoondropCodec.kt`, `MoondropSession.kt`, `PROTOCOL.md` §Dawn Pro 2, `devices/moondrop-dawn-pro-2.json`)**
+- Match: `35D8:011D` **und** USB-Name exakt `DAWN PRO2`. `DAWN PRO 2` (mit Leerzeichen) = WalkPlay, nicht matchen.
+- Report `0x4B`, 63 Byte Payload in beide Richtungen (Deskriptor im Contour-Testordner). `0x54` nie, `0x03` ignorieren.
+- Reads: `80 0F 00` (Index `d[3]`, `d[2]` muss 0 sein), `80 09 18 00 i 00` (Antwort `d[2]=0x18`, `d[4]=i`, `d[5..6]=0`, Bank `d[35]` = aktiver Index), `80 03` (Global Gain s16 `d[3..4]`), `80 23 00` (Pre-Gain, Antwortlayout am Gerät **unbewiesen** → best effort), `80 0C` (Firmware: ASCII ab `d[3]`, Nullen weg).
+- Lesereihenfolge Contour: Index, 8 Bänder, Global Gain, Index nochmal (muss gleich sein), optional Pre-Gain.
+- Write = Hub „Write Cfg“: `01 0F 01 07` (160 ms) → 8× Band `01 09 21 00 i 00 00 …` Bank-Tag **07** (je 35 ms) → `01 0A 04 00 00 FF FF` (60 ms) → `01 23 02 lo hi` (65 ms, nur wenn Pre-Gain gegeben) → `01 03 02 lo hi` = zuvor gelesener Rohwert (65 ms) → `01 01 00` (200 ms). Danach Read-back, Bank im Read = aktiver Index (9 beim Testgerät).
+- Gate: nur schreiben, wenn aktiver Index ∈ {7, 9}.
+- Read-back-Vergleich: Typ, Freq, Q8, Gain8, Bank **und** die 20 Koeffizientenbytes.
+- Biquad: WalkPlay `computeIir` (RBJ, 96 kHz, Shelves in Slope-Form `sqrt((A+1/A)(1/Q−1)+2)`), Rundung `jsRound = floor(x+0.5)` für b0..b2, `−jsRound(−x)` für −a1/−a2, Q30-Überlauf → ablehnen. LP/HP: eigenes RBJ-LP/HP, Gain-Register 0. Freq-Register = `trunc(round(f))`, Q-Register = `round(Q·(√2 bei Shelf)·256)`, Biquad aber mit **ungerundetem, unskaliertem** Q.
+- Neutralband: PK 0 dB Q 0.707 auf `20, 60, 200, 600, 1400, 5400, 14000, 20000` Hz.
+- Allowlist Contour: Reads `0F 09 03 23 0C`; Writes `09` (37 Byte, Len 0x21), `0A` exakt Commit, `23`/`03` (Len 2, 5 Byte), `0F` (Len 1, 4 Byte), `01 01 00` exakt. `05`, `FF`, `04`, `17` namentlich verboten.
+- Testvektoren: Hub-Mitschnitt „Write Cfg“ (13 Frames, `NativeFamilyTest.kt` `hubFlatWriteCfg`), echter Read-Log `dawn-pro-2-read-103434.log` (11 Frames, Bank 9), Shelf-Q-Register (`MoondropShelfQTest`: LS 0.71 → 257, HS 1.0 → 362, PK/LP/HP 0.71 → 182), `01 23 02 00 fd` (−3 dB), `01 03 02 80 fa` (Global −5.5 dB).
+- Contour-Abweichung zu TASK.md: Contour liest Firmware mit `80 0C` (2 Byte); TASK.md identisch. Global-Gain-Read `80 03` ohne Nullbyte – übernehmen.
+
+**devicePEQ `moondropUsbHidHandler.js`:** Len `0x18` beim Schreiben, Enable pro Band, Clear-Flash/Reset `0x05`/`0x17`, LED/DAC-Befehle → alles **nicht** übernehmen (Contour maßgeblich).
+
+**AutoEq**
+- 61 Targets in `targets/`; Quelle→Target-Zuordnung steht in `dbtools/create_webapp_data.py` (`recommended`) – wird geparst, nicht geraten.
+- `PEQ_CONFIGS['8_PEAKING_WITH_SHELVES']` = LS 105/0.7 + HS 10k/0.7 + 8 PK, `min_std 0.008` → wir nehmen 6 PK.
+- **crinacle-Rohmessungen fehlen** im Repo (nur `name_index.tsv`); die Messkurve steckt aber in `results/crinacle/**/<name>.csv` (Spalte `raw`). → für crinacle gezielt diese CSVs auschecken.
+- **Shelf-Modell unterscheidet sich:** AutoEq rechnet Shelves in der Q-Form (`alpha = sin/(2Q)`), das Gerät spielt Slope-Form (S = beabsichtigtes Q). Fit daher mit dem Gerätemodell, sonst stimmt die gespielte Kurve nicht.
+
+---
+
+## Meilensteine
+
+### M0 – Referenzen & Plan
+- [x] Contour, devicePEQ, AutoEq (sparse) nach `./ref` geklont
+- [x] Protokoll-, Codec-, DSP-, Test- und AutoEq-Dateien gelesen
+- [x] PLAN.md, Git-Repo, `.gitignore` (ref/, node_modules, dist, android/build)
+
+### M1 – Projektgerüst (a)
+- [ ] Vite + TypeScript strict + Svelte 5, Ordner `src/{core,transport,ui,worker}`
+- [ ] Vitest, ESLint (flat config, typescript-eslint, svelte), Prettier
+- [ ] PWA: Manifest, Service Worker (vite-plugin-pwa), Icons
+- [ ] NOTICE / THIRD_PARTY_NOTICES (Contour Apache-2.0, devicePEQ 0BSD, AutoEq MIT)
+
+### M2 – Protokoll-Codec (b) – `src/core/`
+- [ ] `dsp.ts`: RBJ PK/LS/HS(Slope)/LP/HP @96 kHz, Frequenzgang auf Gitter (cos-Cache), `jsRound`, `toInt32`
+- [ ] `codec.ts`: Frame-Builder (Reads, Band, Commit, Gains, Select, Save), Parser (Index, Band, Gain, Version), `planFor` mit Grenzprüfung, `writeSteps` mit Pacing, `matches` für Read-back
+- [ ] `allowlist.ts`: `requireSendable(payload)` – einzige Pforte vor jedem `sendReport`; Report-ID ≠ 0x4B wird abgelehnt
+- [ ] Golden-Tests byte-genau: Hub-Write-Cfg-Sequenz, Read-Log-Replay, Shelf-Q-Register, Gain-Frames, Q30-Überlauf/Shelf ohne reelle Lösung abgelehnt, verbotene Frames (`01 05 01 04`, `01 FF`, `01 17`, `01 04`, Report `0x54`, unbekannte OP/CMD) abgelehnt
+- [ ] Prüfen, ob unsere `computeIir` die Hub-Koeffizienten aus Q 0.71 / Read-Log aus Q 0.707 bit-genau reproduziert (sonst Abweichung dokumentieren)
+- [ ] Optional: zusätzliche Vektoren durch Ausführen von Contours `:core:test` erzeugen (JDK 8 vorhanden, Gradle braucht ggf. JDK 17 → nur falls ohne Aufwand)
+
+### M3 – Transport & Session (c)
+- [ ] `HidTransport`-Interface `{ open(), send(reportId, payload), onReport(cb), close() }` + Adapter-Interface für spätere WalkPlay-Variante (nicht implementiert)
+- [ ] `WebHidTransport`: Filter VID 0x35D8, Name-/PID-Check, Logging von productName/productId/collections (Abschnitt 0), `getDevices()` + `connect`/`disconnect`-Events
+- [ ] `MockDevice`: simuliert Bänke 7/9 + Werkspreset, speichert Writes in aktive Bank (Verhalten Testgerät), Pre-/Global-Gain, Fehlerinjektion
+- [ ] `Session`: serialisierte Command-Queue, Request/Reply mit 1 s Timeout, Match `d[0]==0x80 && d[1]==CMD`, Pacing, Read-/Write-/Read-back-Ablauf, Index-Gate 7/9
+- [ ] Debug-Panel: TX/RX-Hexlog (Zeitstempel, Richtung, Report-ID, Klartext-Deutung), Export
+
+### M4 – Profil-Pipeline (d) – `tools/build-profiles.py`
+- [ ] AutoEq-Messungen + crinacle-`results`-CSVs einlesen, `name_index.tsv` für Hersteller/Modell/Formfaktor/Rig
+- [ ] Hersteller normalisieren (`dbtools/manufacturers.tsv` + Aliasliste), Varianten in Klammern, Duplikate zusammenführen
+- [ ] Target pro Quelle/Form/Rig aus `create_webapp_data.py` `recommended`
+- [ ] Equalization-Kurve mit `autoeq` (Glättung, Treble-Limit wie AutoEq), Fit auf 8 Filter (LS 105 + HS 10k + 6 PK, ±12 dB, Q 0.1..6) **mit Slope-Shelf-Modell @96 kHz** (AutoEq-Shelfklassen gepatcht)
+- [ ] Quellenpriorität oratory1990 > crinacle > Rtings > Innerfidelity > Rest → `recommended`, Rest als Varianten
+- [ ] Ausgabe `public/db/index.json`, `public/db/p/<id>.json` (8 Filter, Preamp, Messung 128 Punkte), `public/db/targets/*.json` (61)
+- [ ] Prüfskript: „dt 700“ → DT 700 Pro X mit 3 Varianten; Statistik (Modelle, Profile, Fit-Fehler)
+
+### M5 – UI (e) – Abschnitt 6/7
+- [ ] Ein Screen: Statuszeile, große Kurve (SVG, log-f, ±15 dB), Suche + Bandtabelle; dunkel/hell; Inter/Geist, tabular nums
+- [ ] Auto-Connect, Suchfeld fokussiert, Fuzzy-Suche gruppiert nach Formfaktor, Enter = Auswahl + Auto-Send (400 ms Debounce) + Read-back
+- [ ] Recent-Chips (5), Tastatur (`/`, `1..8`, Pfeile, Shift, Ctrl+Z, Ctrl+S), Bänder ziehen, Mausrad/Pinch = Q
+- [ ] Status grün/gelb, Werkspreset-Warnung, einmaliger Custom-EQ-Hinweis
+- [ ] Target-/PEQ-Import (AutoEq CSV, squig, REW, ParametricEQ.txt, EAPO, Wavelet/Poweramp), >8 Filter → Refit
+- [ ] Optimierer in TS (AutoEq-Startwerte + LM/Nelder-Mead, Gewichtung, Treble-Glättung) im Web Worker, < 300 ms; Bass/Tilt/Treble-Regler, Auto-Preamp
+- [ ] IndexedDB (eigene Profile, Targets, Recents, Einstellungen), Backup-Export/Import
+- [ ] Pegelregler über Pre-Gain – Verhalten erst nach Gerätetest (offener Punkt 3) festlegen
+
+### M6 – Android (f)
+- [ ] Capacitor, `npx cap add android`, Min SDK 26, DB als Asset
+- [ ] Kotlin-Plugin `UsbHid` nach Contour `HidTransport.kt`: Interface 0 claimen, SET_REPORT/Interrupt-OUT, Interrupt-IN-Lesethread, Filter 0x4B, **eigene Allowlist im Kotlin-Code**
+- [ ] `USB_DEVICE_ATTACHED` + `device_filter.xml` (35D8:011D)
+- [ ] Gemeinsame Golden-Tests (JSON-Vektoren) auch im Kotlin-Plugin-Unit-Test
+- [ ] Signierte Release-APK per `./gradlew assembleRelease`
+
+### M7 – Abschluss
+- [ ] README: Start Desktop (dev, build, PWA) und APK-Installation
+- [ ] Akzeptanzkriterien Abschnitt 9 abhaken
+
+---
+
+## Gerätetests (macht der Nutzer; Anleitungen kommen jeweils kurz)
+- [ ] T1 Variante + Collections loggen (Abschnitt 0) – nur lesen
+- [ ] T2 Vollständiger Read (Index, Bänder, Global Gain, Pre-Gain-Antwortlayout, Firmware) – nur lesen
+- [ ] T3 `80 0F 00` & alle Reads mit Custom-EQ an vs. aus (offener Punkt 2) – nur lesen
+- [ ] T4 Erster Write (Hub-Sequenz) + Read-back + Replug
+- [ ] T5 Pre-Gain live ohne `01 01 00`? (offener Punkt 3) – **neuer Write-Ablauf, vorher Rückfrage**
+
+## Risiken
+| Risiko | Gegenmaßnahme |
+|---|---|
+| Falscher Frame zerstört Gerätezustand | Allowlist als einzige Sendepforte (TS + Kotlin), Unit-Tests, Mock zuerst, keine neuen Writes ohne Rückfrage |
+| Pre-Gain-Antwortlayout unbewiesen | best effort lesen, Rohbytes im Debug-Panel; T2 klärt |
+| Flash-Verschleiß durch Auto-Send | Debounce 400 ms, nur bei Änderung senden, Pegelregler erst nach T5 |
+| Gerät auf Werkspreset | Index-Gate 7/9, UI-Hinweis, nichts senden |
+| Shelf-Konvention AutoEq ≠ Gerät | Fit mit Gerätemodell (Slope-Form, Register ×√2) in Pipeline und TS |
+| crinacle-Rohdaten fehlen | Messkurve aus `results/crinacle/**.csv` |
+| Optimierer > 300 ms | Gitter 128 Punkte, analytische Ableitungen, Worker; Messung im Test |
+| Android: Interface-Claim trennt Lautstärketasten | nur während Sitzung claimen, danach freigeben (wie Contour) |
+| Release-Signing | Keystore lokal, nicht eingecheckt; README erklärt Erzeugung |

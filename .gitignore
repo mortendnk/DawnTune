@@ -1,0 +1,16 @@
+ref/
+node_modules/
+dist/
+dev-dist/
+coverage/
+*.log
+.DS_Store
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.keystore
+*.jks
+keystore.properties
+__pycache__/
+.venv/
