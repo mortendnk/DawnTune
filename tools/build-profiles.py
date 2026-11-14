@@ -468,9 +468,7 @@ def main() -> None:
         'config': f'LS 105 Hz S 0.7 + HS 10 kHz S 0.7 (Slope-Form, max +{HS_MAX_GAIN} dB wegen Q30) + 6 PK, Gain ±12 dB, PK-Q 0.1..6',
         'stats': {**stats, 'errMedian': round(float(np.median(errs)), 3) if errs else None, 'errP95': round(float(np.percentile(errs, 95)), 3) if errs else None},
     }
-    (OUT / 'meta.json').write_text(json.dumps(meta, ensure_ascii=False, indent=1) + '
-', encoding='utf-8', newline='
-')
+    (OUT / 'meta.json').write_text(json.dumps(meta, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='\n')
     (ROOT / 'tools' / 'build-errors.json').write_text(json.dumps(errors, ensure_ascii=False, indent=1), encoding='utf-8')
     print(json.dumps(meta['stats'], ensure_ascii=False))
     print(f'fertig in {time.time() - t0:.0f} s')
