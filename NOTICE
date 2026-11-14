@@ -1,0 +1,21 @@
+DawnTune
+Lokaler EQ-Controller für den Moondrop Dawn Pro 2.
+
+Dieses Produkt enthält Protokoll-Logik, Biquad-Berechnung und Testvektoren, die aus Contour
+(https://github.com/Chronosauros/contour, Commit 95d592df1f6985991ecfed86470525f3b48b6a79)
+nach TypeScript bzw. Kotlin portiert wurden:
+
+  Contour
+  Copyright 2026 Chronosaur
+  Licensed under the Apache License, Version 2.0.
+
+  This product includes the WalkPlay HID PEQ protocol and the biquad coefficient maths ported from
+  devicePEQ (https://github.com/jeromeof/devicePEQ), commit 0617f382e76629792a5933e6933e4b396a756a93,
+  Copyright 2024 Jerome O'Flaherty, licensed under the 0BSD licence.
+
+Die Profil-Datenbank wird aus AutoEq erzeugt (https://github.com/jaakkopasanen/AutoEq,
+Commit 7ae0f56d53074872b028649617a22bbb4232feb7), Copyright (c) 2018-2022 Jaakko Pasanen, MIT-Lizenz.
+Die Messdaten stammen von den in der App jeweils genannten Quellen (oratory1990, crinacle, Rtings u. a.).
+
+Moondrop, Dawn Pro 2, MOONDROP Hub und alle anderen Produktnamen sind Marken ihrer Inhaber.
+DawnTune ist inoffiziell und mit keinem davon verbunden.

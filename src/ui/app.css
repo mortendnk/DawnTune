@@ -1,0 +1,25 @@
+:root {
+  --bg: #0e0f11;
+  --fg: #e8e9ec;
+  --muted: #8a8f98;
+  --accent: #4fd1c5;
+  --warn: #f6c453;
+  --ok: #5ad17a;
+  --err: #f26d6d;
+  color-scheme: dark;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-feature-settings: 'tnum' 1;
+}
+:root[data-theme='light'] {
+  --bg: #f7f7f8;
+  --fg: #16181d;
+  --muted: #5d636e;
+  --accent: #0f8f84;
+  color-scheme: light;
+}
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+}
