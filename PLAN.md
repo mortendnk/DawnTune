@@ -98,11 +98,11 @@ Referenzen liegen in `./ref` (nicht im Build, per `.gitignore` ausgeschlossen). 
   - Poweramp-JSON mit numerischen Typcodes: Typ unbekannt → PK + Warnung (Codes unbelegt)
 
 ### M6 – Android (f)
-- [ ] Capacitor, `npx cap add android`, Min SDK 26, DB als Asset
-- [ ] Kotlin-Plugin `UsbHid` nach Contour `HidTransport.kt`: Interface 0 claimen, SET_REPORT/Interrupt-OUT, Interrupt-IN-Lesethread, Filter 0x4B, **eigene Allowlist im Kotlin-Code**
-- [ ] `USB_DEVICE_ATTACHED` + `device_filter.xml` (35D8:011D)
-- [ ] Gemeinsame Golden-Tests (JSON-Vektoren) auch im Kotlin-Plugin-Unit-Test
-- [ ] Signierte Release-APK per `./gradlew assembleRelease`
+- [x] Capacitor 8, `npx cap add android`, Min SDK 26, DB als Asset (über `cap sync`)
+- [x] Kotlin-Plugin `UsbHid` nach Contour `HidTransport.kt`: Interface 0 claimen, SET_REPORT/Interrupt-OUT, Interrupt-IN-Lesethread, Filter 0x4B, **eigene Allowlist im Kotlin-Code**
+- [x] `USB_DEVICE_ATTACHED` + `device_filter.xml` (35D8:011D); Interface wird bei App-Pause freigegeben (Lautstärketasten), bei Rückkehr neu geöffnet
+- [x] Gemeinsame Vektoren `tests/vectors/allowlist.json` + Hub-Mitschnitt im Kotlin-Unit-Test (`DawnAllowlistTest.kt`); die Frames selbst erzeugt auf beiden Plattformen derselbe TS-Codec
+- [ ] Signierte Release-APK per `./gradlew assembleRelease` – **blockiert:** auf dem Rechner fehlen JDK 17+ und Android SDK (nur Java 8). Kotlin-Tests ebenfalls noch nicht gelaufen.
 
 ### M7 – Abschluss
 - [ ] README: Start Desktop (dev, build, PWA) und APK-Installation
