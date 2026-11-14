@@ -105,7 +105,7 @@ Referenzen liegen in `./ref` (nicht im Build, per `.gitignore` ausgeschlossen). 
 - [x] Toolchain: Temurin JDK 21 (winget), Android-Kommandozeilen-Tools in `~/Android/Sdk` (nicht `AppData/Local`: dort wird für die Desktop-App virtualisiert), Pakete `platforms/android-36`, `build-tools/35.0.0`, `platform-tools` (Lizenz vom Nutzer angenommen). Gradle-Distribution per curl vorgeladen (Wrapper-Download brach beim GitHub-Redirect ab), SHA-256 geprüft.
 - [x] Kotlin-Unit-Tests grün (`DawnAllowlistTest`: 56 erlaubte, 37 verbotene Frames, Hub-Sequenz gerahmt)
 - [x] Debug-APK baut (11,9 MB, alle 8851 Profile als Asset)
-- [ ] Signierte Release-APK per `./gradlew assembleRelease` – wartet auf Keystore (Nutzerentscheidung)
+- [x] Signierte Release-APK per `./gradlew assembleRelease` (10,7 MB, APK Signature v2, Zertifikat `CN=DawnTune`, SHA-256 `1f5041d9…f7db902155`). Keystore `android/dawntune-release.jks` + `android/keystore.properties` liegen nur lokal (gitignored) – sichern!
 
 ### M7 – Abschluss
 - [x] README: Start Desktop (dev, build, PWA) und APK-Installation, APK-Build, Keystore, DB-Neubau
