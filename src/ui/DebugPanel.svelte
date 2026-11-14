@@ -44,7 +44,7 @@
     try {
       const r = await s.write(demo, -4);
       mockResult = r.verified ? 'Mock-Write verifiziert ✓' : `Abweichung: ${r.problems.join('; ')}`;
-      connection.snapshot = r.after;
+      connection.setSnapshot(r.after, 'write');
     } catch (e) {
       mockResult = (e as Error).message;
     }

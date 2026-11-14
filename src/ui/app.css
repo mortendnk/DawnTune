@@ -1,29 +1,62 @@
+@import '@fontsource-variable/inter';
+
 :root {
   --bg: #0e0f11;
+  --bg-2: #131518;
+  --surface: #17191d;
+  --surface-2: #1d2025;
+  --line: #262a30;
   --fg: #e8e9ec;
   --muted: #8a8f98;
+  --faint: #5b616b;
   --accent: #4fd1c5;
+  --accent-ink: #062a27;
   --warn: #f6c453;
   --ok: #5ad17a;
   --err: #f26d6d;
-  --surface: #17191d;
-  --line: #262a30;
+  --meas: #8a8f98;
+  --target: #c9ccd2;
+  --radius: 10px;
   color-scheme: dark;
-  font-family: 'Inter', system-ui, sans-serif;
-  font-feature-settings: 'tnum' 1;
+  font-family: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 14px;
+  font-feature-settings: 'tnum' 1, 'cv11' 1;
+  -webkit-font-smoothing: antialiased;
 }
 :root[data-theme='light'] {
-  --bg: #f7f7f8;
+  --bg: #f6f7f8;
+  --bg-2: #eef0f2;
+  --surface: #ffffff;
+  --surface-2: #f1f3f5;
+  --line: #e1e4e8;
   --fg: #16181d;
   --muted: #5d636e;
+  --faint: #9aa0a9;
   --accent: #0f8f84;
-  --surface: #ffffff;
-  --line: #e2e4e8;
+  --accent-ink: #ffffff;
+  --meas: #8a8f98;
+  --target: #3b4049;
   color-scheme: light;
 }
-html,
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--fg);
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); }
+button, input, select { font: inherit; color: inherit; }
+button {
+  background: var(--surface-2); border: 1px solid transparent; border-radius: 8px; padding: 6px 12px; cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+}
+button:hover:not(:disabled) { border-color: var(--line); }
+button:disabled { opacity: 0.4; cursor: default; }
+button.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+button.ghost { background: transparent; }
+input[type='text'], input[type='number'], input[type='search'], select {
+  background: var(--surface-2); border: 1px solid transparent; border-radius: 8px; padding: 6px 10px; outline: none;
+}
+input:focus-visible, select:focus-visible, button:focus-visible { border-color: var(--accent); outline: none; }
+input[type='range'] { accent-color: var(--accent); }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 99px; font-size: 12px;
+  background: var(--surface-2); color: var(--muted); white-space: nowrap;
 }

@@ -81,14 +81,21 @@ Referenzen liegen in `./ref` (nicht im Build, per `.gitignore` ausgeschlossen). 
 - [x] **Q30-Grenze:** HS 10 kHz S 0.7 ist nur bis **+6.0 dB** kodierbar (b0/b1 > 2). Ohne Begrenzung wären 695 Profile (8 %) nicht sendbar gewesen. Fit begrenzt HS-Gain darauf, danach Prüfung jedes Filters mit der Geräte-Mathematik (1 Profil nachträglich abgesenkt). Contour schickt solche Werte bei Max/TRN „gewrappt“, beim Dawn lehnt es ab → wir lehnen ab (TASK.md).
 
 ### M5 – UI (e) – Abschnitt 6/7
-- [ ] Ein Screen: Statuszeile, große Kurve (SVG, log-f, ±15 dB), Suche + Bandtabelle; dunkel/hell; Inter/Geist, tabular nums
-- [ ] Auto-Connect, Suchfeld fokussiert, Fuzzy-Suche gruppiert nach Formfaktor, Enter = Auswahl + Auto-Send (400 ms Debounce) + Read-back
-- [ ] Recent-Chips (5), Tastatur (`/`, `1..8`, Pfeile, Shift, Ctrl+Z, Ctrl+S), Bänder ziehen, Mausrad/Pinch = Q
-- [ ] Status grün/gelb, Werkspreset-Warnung, einmaliger Custom-EQ-Hinweis
-- [ ] Target-/PEQ-Import (AutoEq CSV, squig, REW, ParametricEQ.txt, EAPO, Wavelet/Poweramp), >8 Filter → Refit
-- [ ] Optimierer in TS (AutoEq-Startwerte + LM/Nelder-Mead, Gewichtung, Treble-Glättung) im Web Worker, < 300 ms; Bass/Tilt/Treble-Regler, Auto-Preamp
-- [ ] IndexedDB (eigene Profile, Targets, Recents, Einstellungen), Backup-Export/Import
+- [x] Ein Screen: Statuszeile, große Kurve (SVG, log-f, ±15 dB), Suche + Bandtabelle; dunkel/hell; Inter/Geist, tabular nums
+- [x] Auto-Connect, Suchfeld fokussiert, Fuzzy-Suche gruppiert nach Formfaktor, Enter = Auswahl + Auto-Send (400 ms Debounce) + Read-back
+- [x] Recent-Chips (5), Tastatur (`/`, `1..8`, Pfeile, Shift, Ctrl+Z, Ctrl+S), Bänder ziehen, Mausrad/Pinch = Q
+- [x] Status grün/gelb, Werkspreset-Warnung, einmaliger Custom-EQ-Hinweis
+- [x] Target-/PEQ-Import (AutoEq CSV, squig, REW, ParametricEQ.txt, EAPO, Wavelet/Poweramp), >8 Filter → Refit
+- [x] Optimierer in TS (AutoEq-Startwerte + LM/Nelder-Mead, Gewichtung, Treble-Glättung) im Web Worker, < 300 ms; Bass/Tilt/Treble-Regler, Auto-Preamp
+- [x] IndexedDB (eigene Profile, Targets, Recents, Einstellungen), Backup-Export/Import
 - [ ] Pegelregler über Pre-Gain – Verhalten erst nach Gerätetest (offener Punkt 3) festlegen
+- Umsetzungsnotizen M5:
+  - Optimierer: ~10 ms pro Fit (Median), RMS 0.29 dB gegen die eigene EQ-Kurve; HS-Grenze +6.0 dB wie Pipeline; Q30-Prüfung jedes Filters
+  - Shelf-Import aus EAPO/AutoEq (Q-Form) wird exakt in Slope-Form umgerechnet (`shelfQToSlope`, Test auf identischen Betragsgang)
+  - Mausrad = Q nur im Umkreis von 40 px um einen Bandpunkt (sonst scrollt die Seite); Pinch = Q auf Touch
+  - Handy-Reihenfolge: Suche → Kurve → Bandliste → Target/Profil
+  - A/B „Flat halten“ weggelassen: jeder Write endet mit `01 01 00` (Flash), nicht flash-schonend (TASK.md §6)
+  - Poweramp-JSON mit numerischen Typcodes: Typ unbekannt → PK + Warnung (Codes unbelegt)
 
 ### M6 – Android (f)
 - [ ] Capacitor, `npx cap add android`, Min SDK 26, DB als Asset

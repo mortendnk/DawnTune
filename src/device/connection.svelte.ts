@@ -27,6 +27,17 @@ class Connection {
   session: DawnSession | null = null;
   private transport = $state.raw<HidTransport | null>(null);
   private started = false;
+  private snapshotListeners = new Set<(s: Snapshot, origin: 'read' | 'write') => void>();
+
+  /** Benachrichtigt bei jedem neuen Gerätezustand (Read beim Verbinden/„Lesen“ oder Read-back nach einem Write). */
+  onSnapshot(cb: (s: Snapshot, origin: 'read' | 'write') => void): () => void {
+    this.snapshotListeners.add(cb);
+    return () => this.snapshotListeners.delete(cb);
+  }
+  setSnapshot(s: Snapshot, origin: 'read' | 'write'): void {
+    this.snapshot = s;
+    for (const l of this.snapshotListeners) l(s, origin);
+  }
 
   get kind(): HidTransport['kind'] | null { return this.transport?.kind ?? null; }
 
@@ -114,8 +125,8 @@ class Connection {
       } catch (e) {
         hexlog.warn(`Firmware nicht lesbar: ${(e as Error).message}`);
       }
-      this.snapshot = await s.read(true);
-      hexlog.info(`EQ-Index ${this.snapshot.index}${this.snapshot.writable ? ' (Custom-PEQ)' : ' (Werkspreset – Schreiben gesperrt)'}`);
+      this.setSnapshot(await s.read(true), 'read');
+      hexlog.info(`EQ-Index ${this.snapshot!.index}${this.snapshot!.writable ? ' (Custom-PEQ)' : ' (Werkspreset – Schreiben gesperrt)'}`);
     } catch (e) {
       this.fail(e);
     } finally {
