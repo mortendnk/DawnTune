@@ -1,0 +1,78 @@
+Monitor 3 s: Index, Global, Pre-Gain, alle Bänder (Register)
+19:03:23  Index 9 | Global 0 | Pre -6 | 1/105/2.5/253 3/10000/-1.5/253 2/60/1/307 2/250/-2/358 2/1200/0.5/230 2/3100/-1.5/640 2/6000/-2.5/768 2/8500/1/512
+
+# TX/RX
+      0.0 TX    4b 80 0f …  # Read EQ-Index
+      3.4 RX    4b 80 0f 00 09 …  # Antwort EQ-Index = 9
+      6.9 TX    4b 80 09 18 …  # Read Band 1
+     11.1 RX    4b 80 09 18 00 00 00 00 95 b5 0d 40 fa 33 b1 80 f4 f9 41 3f 79 e8 4e 7f ea 6c b0 c0 69 00 fd 00 80 02 01 00 09 …  # Antwort Band 1: LS 105 Hz 2.50 dB Qreg 0.988 Bank 9
+     15.0 TX    4b 80 09 18 00 01 …  # Read Band 2
+     19.1 RX    4b 80 09 18 00 01 00 00 b3 3a 1c 38 22 63 1e c7 6a 7c 1d 11 93 dd 24 45 2e 08 83 ea 10 27 fd 00 80 fe 03 00 09 …  # Antwort Band 2: HS 10000 Hz -1.50 dB Qreg 0.988 Bank 9
+     22.9 TX    4b 80 09 18 00 02 …  # Read Band 3
+     27.0 RX    4b 80 09 18 00 02 00 00 56 15 03 40 94 ca 32 80 aa 60 ca 3f 6c 35 cd 7f 00 8a 32 c0 3c 00 33 01 00 01 02 00 09 …  # Antwort Band 3: PK 60 Hz 1.00 dB Qreg 1.199 Bank 9
+     30.9 TX    4b 80 09 18 00 03 …  # Read Band 4
+     35.0 RX    4b 80 09 18 00 03 00 00 e3 0c ea 3f 26 cd d9 80 91 81 40 3f da 32 26 7f 8c 71 d5 c0 fa 00 66 01 00 fe 02 00 09 …  # Antwort Band 4: PK 250 Hz -2.00 dB Qreg 1.398 Bank 9
+     38.9 TX    4b 80 09 18 00 04 …  # Read Band 5
+     43.0 RX    4b 80 09 18 00 04 00 00 ec 71 27 40 58 4d 94 85 53 29 a5 3a a8 b2 6b 7a c0 64 33 c5 b0 04 e6 00 80 00 02 00 09 …  # Antwort Band 5: PK 1200 Hz 0.50 dB Qreg 0.898 Bank 9
+     47.0 TX    4b 80 09 18 00 05 …  # Read Band 6
+     51.0 RX    4b 80 09 18 00 05 00 00 81 a2 92 3f 3d f5 e6 87 58 46 0a 3b c3 0a 19 78 27 17 63 c5 1c 0c 80 02 80 fe 02 00 09 …  # Antwort Band 6: PK 3100 Hz -1.50 dB Qreg 2.500 Bank 9
+     54.9 TX    4b 80 09 18 00 06 …  # Read Band 7
+     59.2 RX    4b 80 09 18 00 06 00 00 2a e5 e6 3e b4 17 db 91 ac 37 51 38 4c e8 24 6e 29 e3 c7 c8 70 17 00 03 80 fd 02 00 09 …  # Antwort Band 7: PK 6000 Hz -2.50 dB Qreg 3.000 Bank 9
+     62.9 TX    4b 80 09 18 00 07 …  # Read Band 8
+     67.1 RX    4b 80 09 18 00 07 00 00 e2 8b dd 40 e3 19 59 9f 26 18 f3 30 1d e6 a6 60 f8 5b 2f ce 34 21 00 02 00 01 02 00 09 …  # Antwort Band 8: PK 8500 Hz 1.00 dB Qreg 2.000 Bank 9
+     71.0 TX    4b 80 03  # Read Global Gain
+     75.0 RX    4b 80 03 02 …  # Antwort Global Gain 0.00 dB
+     78.9 TX    4b 80 0f …  # Read EQ-Index
+     83.0 RX    4b 80 0f 00 09 …  # Antwort EQ-Index = 9
+     86.9 TX    4b 80 23 …  # Read Pre-Gain
+     91.1 RX    4b 80 23 02 00 fa …  # Antwort Pre-Gain -6.00 dB
+   1235.0 TX    4b 80 0f …  # Read EQ-Index
+   1239.1 RX    4b 80 0f 00 09 …  # Antwort EQ-Index = 9
+   1242.9 TX    4b 80 09 18 …  # Read Band 1
+   1247.0 RX    4b 80 09 18 00 00 00 00 95 b5 0d 40 fa 33 b1 80 f4 f9 41 3f 79 e8 4e 7f ea 6c b0 c0 69 00 fd 00 80 02 01 00 09 …  # Antwort Band 1: LS 105 Hz 2.50 dB Qreg 0.988 Bank 9
+   1250.9 TX    4b 80 09 18 00 01 …  # Read Band 2
+   1255.0 RX    4b 80 09 18 00 01 00 00 b3 3a 1c 38 22 63 1e c7 6a 7c 1d 11 93 dd 24 45 2e 08 83 ea 10 27 fd 00 80 fe 03 00 09 …  # Antwort Band 2: HS 10000 Hz -1.50 dB Qreg 0.988 Bank 9
+   1259.0 TX    4b 80 09 18 00 02 …  # Read Band 3
+   1262.9 RX    4b 80 09 18 00 02 00 00 56 15 03 40 94 ca 32 80 aa 60 ca 3f 6c 35 cd 7f 00 8a 32 c0 3c 00 33 01 00 01 02 00 09 …  # Antwort Band 3: PK 60 Hz 1.00 dB Qreg 1.199 Bank 9
+   1266.9 TX    4b 80 09 18 00 03 …  # Read Band 4
+   1271.0 RX    4b 80 09 18 00 03 00 00 e3 0c ea 3f 26 cd d9 80 91 81 40 3f da 32 26 7f 8c 71 d5 c0 fa 00 66 01 00 fe 02 00 09 …  # Antwort Band 4: PK 250 Hz -2.00 dB Qreg 1.398 Bank 9
+   1274.9 TX    4b 80 09 18 00 04 …  # Read Band 5
+   1279.0 RX    4b 80 09 18 00 04 00 00 ec 71 27 40 58 4d 94 85 53 29 a5 3a a8 b2 6b 7a c0 64 33 c5 b0 04 e6 00 80 00 02 00 09 …  # Antwort Band 5: PK 1200 Hz 0.50 dB Qreg 0.898 Bank 9
+   1282.9 TX    4b 80 09 18 00 05 …  # Read Band 6
+   1286.9 RX    4b 80 09 18 00 05 00 00 81 a2 92 3f 3d f5 e6 87 58 46 0a 3b c3 0a 19 78 27 17 63 c5 1c 0c 80 02 80 fe 02 00 09 …  # Antwort Band 6: PK 3100 Hz -1.50 dB Qreg 2.500 Bank 9
+   1291.0 TX    4b 80 09 18 00 06 …  # Read Band 7
+   1295.1 RX    4b 80 09 18 00 06 00 00 2a e5 e6 3e b4 17 db 91 ac 37 51 38 4c e8 24 6e 29 e3 c7 c8 70 17 00 03 80 fd 02 00 09 …  # Antwort Band 7: PK 6000 Hz -2.50 dB Qreg 3.000 Bank 9
+   1298.9 TX    4b 80 09 18 00 07 …  # Read Band 8
+   1303.0 RX    4b 80 09 18 00 07 00 00 e2 8b dd 40 e3 19 59 9f 26 18 f3 30 1d e6 a6 60 f8 5b 2f ce 34 21 00 02 00 01 02 00 09 …  # Antwort Band 8: PK 8500 Hz 1.00 dB Qreg 2.000 Bank 9
+   1306.9 TX    4b 80 03  # Read Global Gain
+   1311.0 RX    4b 80 03 02 …  # Antwort Global Gain 0.00 dB
+   1314.9 TX    4b 80 0f …  # Read EQ-Index
+   1319.0 RX    4b 80 0f 00 09 …  # Antwort EQ-Index = 9
+   1322.9 TX    4b 80 23 …  # Read Pre-Gain
+   1327.0 RX    4b 80 23 02 00 fa …  # Antwort Pre-Gain -6.00 dB
+   2438.9 TX    4b 80 0f …  # Read EQ-Index
+   2443.0 RX    4b 80 0f 00 09 …  # Antwort EQ-Index = 9
+   2447.0 TX    4b 80 09 18 …  # Read Band 1
+   2451.0 RX    4b 80 09 18 00 00 00 00 95 b5 0d 40 fa 33 b1 80 f4 f9 41 3f 79 e8 4e 7f ea 6c b0 c0 69 00 fd 00 80 02 01 00 09 …  # Antwort Band 1: LS 105 Hz 2.50 dB Qreg 0.988 Bank 9
+   2454.9 TX    4b 80 09 18 00 01 …  # Read Band 2
+   2459.1 RX    4b 80 09 18 00 01 00 00 b3 3a 1c 38 22 63 1e c7 6a 7c 1d 11 93 dd 24 45 2e 08 83 ea 10 27 fd 00 80 fe 03 00 09 …  # Antwort Band 2: HS 10000 Hz -1.50 dB Qreg 0.988 Bank 9
+   2462.9 TX    4b 80 09 18 00 02 …  # Read Band 3
+   2466.9 RX    4b 80 09 18 00 02 00 00 56 15 03 40 94 ca 32 80 aa 60 ca 3f 6c 35 cd 7f 00 8a 32 c0 3c 00 33 01 00 01 02 00 09 …  # Antwort Band 3: PK 60 Hz 1.00 dB Qreg 1.199 Bank 9
+   2470.9 TX    4b 80 09 18 00 03 …  # Read Band 4
+   2475.0 RX    4b 80 09 18 00 03 00 00 e3 0c ea 3f 26 cd d9 80 91 81 40 3f da 32 26 7f 8c 71 d5 c0 fa 00 66 01 00 fe 02 00 09 …  # Antwort Band 4: PK 250 Hz -2.00 dB Qreg 1.398 Bank 9
+   2478.9 TX    4b 80 09 18 00 04 …  # Read Band 5
+   2483.0 RX    4b 80 09 18 00 04 00 00 ec 71 27 40 58 4d 94 85 53 29 a5 3a a8 b2 6b 7a c0 64 33 c5 b0 04 e6 00 80 00 02 00 09 …  # Antwort Band 5: PK 1200 Hz 0.50 dB Qreg 0.898 Bank 9
+   2486.9 TX    4b 80 09 18 00 05 …  # Read Band 6
+   2491.0 RX    4b 80 09 18 00 05 00 00 81 a2 92 3f 3d f5 e6 87 58 46 0a 3b c3 0a 19 78 27 17 63 c5 1c 0c 80 02 80 fe 02 00 09 …  # Antwort Band 6: PK 3100 Hz -1.50 dB Qreg 2.500 Bank 9
+   2494.9 TX    4b 80 09 18 00 06 …  # Read Band 7
+   2499.0 RX    4b 80 09 18 00 06 00 00 2a e5 e6 3e b4 17 db 91 ac 37 51 38 4c e8 24 6e 29 e3 c7 c8 70 17 00 03 80 fd 02 00 09 …  # Antwort Band 7: PK 6000 Hz -2.50 dB Qreg 3.000 Bank 9
+   2503.0 TX    4b 80 09 18 00 07 …  # Read Band 8
+   2507.1 RX    4b 80 09 18 00 07 00 00 e2 8b dd 40 e3 19 59 9f 26 18 f3 30 1d e6 a6 60 f8 5b 2f ce 34 21 00 02 00 01 02 00 09 …  # Antwort Band 8: PK 8500 Hz 1.00 dB Qreg 2.000 Bank 9
+   2510.9 TX    4b 80 03  # Read Global Gain
+   2515.0 RX    4b 80 03 02 …  # Antwort Global Gain 0.00 dB
+   2518.9 TX    4b 80 0f …  # Read EQ-Index
+   3029.8 WARN  Keine Antwort auf 80 f nach 500 ms – wiederhole einmal
+   3030.9 TX    4b 80 0f …  # Read EQ-Index
+   3035.0 RX    4b 80 0f 00 09 …  # Antwort EQ-Index = 9
+   3038.9 TX    4b 80 23 …  # Read Pre-Gain
+   3043.0 RX    4b 80 23 02 00 fa …  # Antwort Pre-Gain -6.00 dB

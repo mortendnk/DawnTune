@@ -1,0 +1,13 @@
+# DawnTune device-cli pregain -6
+Pre-Gain einzeln: vorher -4.5 dB → gesendet -6 dB → gelesen -6 dB, EQ-Index 9
+
+# TX/RX
+      0.0 TX    4b 80 0f …  # Read EQ-Index
+      3.3 RX    4b 80 0f 00 09 …  # Antwort EQ-Index = 9
+      7.0 TX    4b 80 23 …  # Read Pre-Gain
+     11.1 RX    4b 80 23 02 80 fb …  # Antwort Pre-Gain -4.50 dB
+     11.2 INFO  T5: Pre-Gain -6 dB einzeln senden (ohne 01 01 00), vorher -4.5 dB
+     15.0 TX    4b 01 23 02 00 fa  # Write Pre-Gain -6.00 dB
+     98.9 TX    4b 80 23 …  # Read Pre-Gain
+    103.1 RX    4b 80 23 02 00 fa …  # Antwort Pre-Gain -6.00 dB
+    103.1 INFO  T5: Pre-Gain nach dem Senden -6 dB (erwartet -6 dB)

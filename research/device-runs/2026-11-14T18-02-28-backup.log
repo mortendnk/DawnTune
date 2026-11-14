@@ -1,0 +1,37 @@
+# DawnTune device-cli backup research/device-runs/backup-original.json
+EQ-Index 9 (Custom-PEQ)  Global 0 dB  Pre-Gain 0 dB
+  1  PK    20 Hz    0.00 dB  Q  0.711 (Reg 182)  Typ 2  Bank 9
+  2  PK    54 Hz    0.00 dB  Q  0.711 (Reg 182)  Typ 2  Bank 9
+  3  PK   144 Hz    0.00 dB  Q  0.711 (Reg 182)  Typ 2  Bank 9
+  4  PK   386 Hz    0.00 dB  Q  0.711 (Reg 182)  Typ 2  Bank 9
+  5  PK  1036 Hz    0.00 dB  Q  0.711 (Reg 182)  Typ 2  Bank 9
+  6  PK  2779 Hz    0.00 dB  Q  0.711 (Reg 182)  Typ 2  Bank 9
+  7  PK  7455 Hz    0.00 dB  Q  0.711 (Reg 182)  Typ 2  Bank 9
+  8  PK 20000 Hz    0.00 dB  Q  0.711 (Reg 182)  Typ 2  Bank 9
+Backup → research/device-runs/backup-original.json
+
+# TX/RX
+      0.0 TX    4b 80 0f …  # Read EQ-Index
+      3.5 RX    4b 80 0f 00 09 …  # Antwort EQ-Index = 9
+      7.2 TX    4b 80 09 18 …  # Read Band 1
+     11.6 RX    4b 80 09 18 00 00 00 00 00 00 00 40 eb 34 1e 80 43 d2 e1 3f 15 cb e1 7f bd 2d 1e c0 14 00 b6 00 00 00 02 00 09 …  # Antwort Band 1: PK 20 Hz 0.00 dB Qreg 0.711 Bank 9
+     15.3 TX    4b 80 09 18 00 01 …  # Read Band 2
+     19.3 RX    4b 80 09 18 00 01 00 00 00 00 00 40 1b 8f 51 80 28 a5 ae 3f e5 70 ae 7f d8 5a 51 c0 36 00 b6 00 00 00 02 00 09 …  # Antwort Band 2: PK 54 Hz 0.00 dB Qreg 0.711 Bank 9
+     23.3 TX    4b 80 09 18 00 02 …  # Read Band 3
+     27.4 RX    4b 80 09 18 00 02 00 00 00 00 00 40 cb 7e d9 80 51 f3 27 3f 35 81 26 7f af 0c d8 c0 90 00 b6 00 00 00 02 00 09 …  # Antwort Band 3: PK 144 Hz 0.00 dB Qreg 0.711 Bank 9
+     31.3 TX    4b 80 09 18 00 03 …  # Read Band 4
+     35.4 RX    4b 80 09 18 00 03 00 00 00 00 00 40 25 02 47 82 f2 43 c3 3d db fd b8 7d 0e bc 3c c2 82 01 b6 00 00 00 02 00 09 …  # Antwort Band 4: PK 386 Hz 0.00 dB Qreg 0.711 Bank 9
+     39.3 TX    4b 80 09 18 00 04 …  # Read Band 5
+     43.4 RX    4b 80 09 18 00 04 00 00 00 00 00 40 ec 29 1c 86 ca b4 2b 3a 14 d6 e3 79 36 4b d4 c5 0c 04 b6 00 00 00 02 00 09 …  # Antwort Band 5: PK 1036 Hz 0.00 dB Qreg 0.711 Bank 9
+     47.4 TX    4b 80 09 18 00 05 …  # Read Band 6
+     51.4 RX    4b 80 09 18 00 05 00 00 00 00 00 40 cc e8 55 90 ee 8a 89 31 34 17 aa 6f 12 75 76 ce db 0a b6 00 00 00 02 00 09 …  # Antwort Band 6: PK 2779 Hz 0.00 dB Qreg 0.711 Bank 9
+     55.3 TX    4b 80 09 18 00 06 …  # Read Band 7
+     59.5 RX    4b 80 09 18 00 06 00 00 00 00 00 40 0b be ff aa 7a 05 3b 20 f5 41 00 55 86 fa c4 df 1f 1d b6 00 00 00 02 00 09 …  # Antwort Band 7: PK 7455 Hz 0.00 dB Qreg 0.711 Bank 9
+     63.4 TX    4b 80 09 18 00 07 …  # Read Band 8
+     67.5 RX    4b 80 09 18 00 07 00 00 00 00 00 40 4c 7c 48 ec 2a 19 2e 0c b4 83 b7 13 d6 e6 d1 f3 20 4e b6 00 00 00 02 00 09 …  # Antwort Band 8: PK 20000 Hz 0.00 dB Qreg 0.711 Bank 9
+     71.4 TX    4b 80 03  # Read Global Gain
+     75.4 RX    4b 80 03 02 …  # Antwort Global Gain 0.00 dB
+     79.4 TX    4b 80 0f …  # Read EQ-Index
+     83.4 RX    4b 80 0f 00 09 …  # Antwort EQ-Index = 9
+     87.4 TX    4b 80 23 …  # Read Pre-Gain
+     91.3 RX    4b 80 23 02 …  # Antwort Pre-Gain 0.00 dB

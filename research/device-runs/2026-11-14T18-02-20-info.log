@@ -1,0 +1,7 @@
+# DawnTune device-cli info 
+Report-Deskriptor: (node-hid liefert keinen)
+Firmware: "1.5" roh 80 0c 00 31 2e 35 00 00 00 00 00 00
+
+# TX/RX
+      0.0 TX    4b 80 0c  # Read Version
+      3.7 RX    4b 80 0c 00 31 2e 35 …  # Antwort Version "1.5"
