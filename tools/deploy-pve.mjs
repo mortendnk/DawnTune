@@ -1,6 +1,7 @@
 // Ein Befehl vom PC aus: Web-Paket bauen, auf den Proxmox-Host kopieren, dort Container anlegen/aktualisieren.
 //
-//   npm run deploy:pve -- 192.168.1.10
+//   npm run deploy:pve -- 192.168.1.10                 (Update des vorhandenen Containers)
+//   npm run deploy:pve -- 192.168.1.10 CREATE=1        (erstmalig: Container anlegen)
 //   npm run deploy:pve -- 192.168.1.10 CTID=123 DAWNTUNE_HOSTS="dawntune.lan 192.168.1.50"
 //
 // Nutzt ssh/scp (Windows-OpenSSH). Ohne SSH-Schlüssel fragt ssh nach dem root-Passwort des Hosts (zweimal: Kopieren, Ausführen).
@@ -13,7 +14,7 @@ if (!host) {
   console.error('Aufruf: npm run deploy:pve -- <IP-oder-Name-des-Proxmox-Hosts> [CTID=123] [DAWNTUNE_HOSTS="…"] [DAWNTUNE_MODE=http]');
   process.exit(1);
 }
-const allowed = /^(CTID|STORAGE|BRIDGE|NET|DAWNTUNE_HOSTS|DAWNTUNE_MODE|DAWNTUNE_PORT)=/;
+const allowed = /^(CTID|CREATE|STORAGE|BRIDGE|NET|DAWNTUNE_HOSTS|DAWNTUNE_MODE|DAWNTUNE_PORT)=/;
 for (const v of vars) if (!allowed.test(v)) { console.error(`Unbekannte Option: ${v}`); process.exit(1); }
 
 const root = process.cwd();

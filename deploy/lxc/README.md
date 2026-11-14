@@ -5,12 +5,21 @@ HTTPS ist Pflicht: Chrome und Edge erlauben den Zugriff auf den Dongle (WebHID) 
 
 ## Schnellweg: ein Befehl vom PC (im Projektordner)
 
+Erstmalig (legt den Container an):
+
+```bash
+npm run deploy:pve -- <IP-des-Proxmox-Hosts> CREATE=1
+```
+
+Updates (aktualisiert nur den vorhandenen Container, legt nie einen neuen an):
+
 ```bash
 npm run deploy:pve -- <IP-des-Proxmox-Hosts>
 ```
 
-Baut das Paket, kopiert es per `scp` auf den Host und führt dort `pve-deploy.sh` aus: legt beim ersten Mal einen Container
-`dawntune` an (Debian 12, DHCP, Autostart), bei späteren Aufrufen wird nur aktualisiert. Ohne SSH-Schlüssel fragt ssh zweimal
+Baut das Paket, kopiert es per `scp` auf den Host und führt dort `pve-deploy.sh` aus. Der Container wird über die gemerkte
+ID (`/root/.dawntune-ctid` auf dem Host) bzw. den Hostnamen `dawntune` gefunden; ohne Treffer bricht das Skript ab, statt
+etwas anzulegen. Unter Windows-PowerShell `npm.cmd` statt `npm` verwenden. Ohne SSH-Schlüssel fragt ssh zweimal
 nach dem root-Passwort des Hosts. Optionen hinten anhängen, z. B. `CTID=150`, `BRIDGE=vmbr1`,
 `NET="ip=192.168.1.50/24,gw=192.168.1.1"`, `DAWNTUNE_HOSTS="dawntune.lan 192.168.1.50"` oder `DAWNTUNE_MODE=http`.
 
