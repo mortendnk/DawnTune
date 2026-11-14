@@ -4,7 +4,7 @@ import svelte from 'eslint-plugin-svelte';
 import globals from 'globals';
 
 export default ts.config(
-  { ignores: ['dist/', 'dev-dist/', 'ref/', 'android/', 'public/db/', 'node_modules/'] },
+  { ignores: ['dist/', 'dev-dist/', 'ref/', 'android/', 'public/db/', 'node_modules/', 'tools/.venv/'] },
   js.configs.recommended,
   ...ts.configs.recommended,
   ...svelte.configs.recommended,
