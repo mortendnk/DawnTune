@@ -36,7 +36,13 @@ export interface Current {
 }
 
 export interface Recent { modelKey: string; display: string; profileId: string }
-export interface Settings { autoSend: boolean; theme: 'dark' | 'light'; hintDone: boolean; showDebug: boolean }
+export interface Settings {
+  autoSend: boolean; theme: 'dark' | 'light'; hintDone: boolean; showDebug: boolean;
+  /** Pegel (dB ≤ 0): Offset auf den Profil-Preamp; ans Gerät geht Pre-Gain = Preamp + Pegel. */
+  level: number;
+  /** true = Pegel live nur per `01 23` ohne Flash-Save (erst nach positivem Gerätetest T5 sinnvoll). */
+  levelLive: boolean;
+}
 export interface CustomProfile { id: string; name: string; bands: Band[]; preamp: number; measurement?: number[]; targetName?: string; target?: number[]; opts?: FitOptions }
 export interface CustomTarget { id: string; name: string; fr: number[] }
 
@@ -73,7 +79,7 @@ class AppState {
   syncMessage = $state<string | null>(null);
   lastFitMs = $state<number | null>(null);
   fitting = $state(false);
-  settings = $state<Settings>({ autoSend: true, theme: 'dark', hintDone: false, showDebug: false });
+  settings = $state<Settings>({ autoSend: true, theme: 'dark', hintDone: false, showDebug: false, level: 0, levelLive: false });
   recents = $state<Recent[]>([]);
   customProfiles = $state<CustomProfile[]>([]);
   customTargets = $state<CustomTarget[]>([]);
@@ -86,8 +92,11 @@ class AppState {
   private sendQueued = false;
   private fitSeq = 0;
 
-  readonly issues = $derived(planFor(this.current.bands, this.current.preamp).issues);
-  readonly currentKey = $derived(registerKey(this.current.bands, this.current.preamp));
+  /** Pre-Gain, der tatsächlich ans Gerät geht: Profil-Preamp + Pegel, auf das 0.1-dB-Raster, −128..0 dB. */
+  readonly effectivePreamp = $derived(Math.round(Math.max(DAWN_PRO_2.preGainMin, Math.min(0, this.current.preamp + this.settings.level)) * 10) / 10);
+  readonly issues = $derived(planFor(this.current.bands, this.effectivePreamp).issues);
+  readonly currentKey = $derived(registerKey(this.current.bands, this.effectivePreamp));
+  private levelTimer: ReturnType<typeof setTimeout> | null = null;
 
   async init(): Promise<void> {
     const [settings, recents, profiles, targets, last] = await Promise.all([
@@ -116,9 +125,10 @@ class AppState {
     this.deviceKey = snapshotKey(s);
     if (origin === 'read') {
       const dev = s.raw.map((_, i) => s.bands[i] as Band);
-      const preamp = s.preGainRaw !== null ? s.preGainRaw / 256 : this.current.preamp;
+      // Gerät hält Preamp + Pegel; der Profil-Preamp ist der Rest.
+      const preamp = s.preGainRaw !== null ? Math.max(PREAMP_MIN_UI, Math.min(0, Math.round((s.preGainRaw / 256 - this.settings.level) * 10) / 10)) : this.current.preamp;
       // Gespeichertes Profil passt zum Gerät → behalten (mit Name/Messung), sonst Gerätezustand anzeigen.
-      if (registerKey(this.current.bands, s.preGainRaw !== null ? preamp : null).split('|')[0] !== this.deviceKey.split('|')[0]) {
+      if (registerKey(this.current.bands, null).split('|')[0] !== this.deviceKey.split('|')[0]) {
         this.current = { name: 'Auf dem Gerät', origin: 'device', bands: dev.map((b) => ({ type: b.type, freq: b.freq, gain: b.gain, q: Math.round(b.q * 1000) / 1000 })), preamp, opts: {} };
         this.history = [];
       }
@@ -162,9 +172,8 @@ class AppState {
     if (!force && this.sync === 'synced') return;
     this.sync = 'sending';
     this.syncMessage = null;
-    const preamp = Math.max(PREAMP_MIN_UI, Math.min(0, this.current.preamp));
     try {
-      const r = await session.write($state.snapshot(this.current.bands), preamp);
+      const r = await session.write($state.snapshot(this.current.bands), this.effectivePreamp);
       connection.setSnapshot(r.after, 'write');
       if (r.verified) {
         this.deviceKey = this.currentKeyFor(r.after.preGainRaw === null);
@@ -286,6 +295,38 @@ class AppState {
 
   /** Commit einer Geste ohne weitere Änderung. */
   commit(): void { this.changed(); }
+
+  // ---- Pegel -------------------------------------------------------------------------------------------------------
+
+  /**
+   * Pegelregler. Standard: Senden erst nach 500 ms Ruhe mit der vollen Hub-Sequenz (ein Flash-Write pro Geste).
+   * Live-Modus (nach Gerätetest T5): nur `01 23` ohne Flash-Save, kurz entprellt.
+   */
+  setLevel(db: number, commit: boolean): void {
+    this.settings.level = Math.round(Math.max(PREAMP_MIN_UI, Math.min(0, db)) * 10) / 10;
+    if (this.settings.levelLive) {
+      if (this.levelTimer) clearTimeout(this.levelTimer);
+      this.levelTimer = setTimeout(() => { this.levelTimer = null; void this.sendLevelLive(); }, 120);
+    }
+    if (!commit) return;
+    void kvSet('settings', $state.snapshot(this.settings));
+    this.updateSync();
+    if (!this.settings.levelLive && this.settings.autoSend) this.scheduleSend(500);
+  }
+
+  private async sendLevelLive(): Promise<void> {
+    const session = connection.session;
+    if (!session || this.sync === 'sending' || this.sync === 'blocked') return;
+    const want = preGainRaw(this.effectivePreamp);
+    if (this.deviceKey?.endsWith(`|${want}`)) return; // schon auf dem Gerät
+    try {
+      const r = await session.writePreGainOnly(this.effectivePreamp);
+      if (this.deviceKey && r.afterRaw !== null) this.deviceKey = `${this.deviceKey.split('|')[0]}|${r.afterRaw}`;
+      this.updateSync();
+    } catch (e) {
+      this.syncMessage = (e as Error).message;
+    }
+  }
 
   autoPreamp(bandsPreamp: number): void { this.setPreamp(bandsPreamp); }
 

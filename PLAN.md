@@ -88,7 +88,7 @@ Referenzen liegen in `./ref` (nicht im Build, per `.gitignore` ausgeschlossen). 
 - [x] Target-/PEQ-Import (AutoEq CSV, squig, REW, ParametricEQ.txt, EAPO, Wavelet/Poweramp), >8 Filter → Refit
 - [x] Optimierer in TS (AutoEq-Startwerte + LM/Nelder-Mead, Gewichtung, Treble-Glättung) im Web Worker, < 300 ms; Bass/Tilt/Treble-Regler, Auto-Preamp
 - [x] IndexedDB (eigene Profile, Targets, Recents, Einstellungen), Backup-Export/Import
-- [ ] Pegelregler über Pre-Gain – Verhalten erst nach Gerätetest (offener Punkt 3) festlegen
+- [x] Pegelregler (§3): Offset auf den Profil-Preamp, Gerät bekommt Pre-Gain = Preamp + Pegel. Standard flash-schonend (500 ms Ruhe → eine Hub-Sequenz mit Save); Option „live“ sendet nur `01 23` ohne Save (erst nach positivem T5 einschalten). Am Mock geprüft: 5 Reglerbewegungen → 1 Write; live → nur `01 23`, keine Duplikate.
 - Umsetzungsnotizen M5:
   - Optimierer: ~10 ms pro Fit (Median), RMS 0.29 dB gegen die eigene EQ-Kurve; HS-Grenze +6.0 dB wie Pipeline; Q30-Prüfung jedes Filters
   - Shelf-Import aus EAPO/AutoEq (Q-Form) wird exakt in Slope-Form umgerechnet (`shelfQToSlope`, Test auf identischen Betragsgang)

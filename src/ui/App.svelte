@@ -5,6 +5,7 @@
   import BandTable from './BandTable.svelte';
   import Curve from './Curve.svelte';
   import DebugPanel from './DebugPanel.svelte';
+  import Level from './Level.svelte';
   import ProfilePanel from './ProfilePanel.svelte';
   import Search from './Search.svelte';
   import StatusBar from './StatusBar.svelte';
@@ -63,6 +64,7 @@
   </section>
   <aside class="right">
     <div class="search"><Search bind:inputEl={searchEl} /></div>
+    <div class="levelbox"><Level /></div>
     <div class="profile"><ProfilePanel /></div>
   </aside>
 </main>
@@ -93,9 +95,10 @@
     main { display: flex; flex-direction: column; padding: 12px; gap: 16px; }
     .left, .right { display: contents; }
     .search { order: 1; }
-    .curve { order: 2; height: 40vh; }
-    .bands { order: 3; }
-    .profile { order: 4; }
+    .levelbox { order: 2; }
+    .curve { order: 3; height: 40vh; }
+    .bands { order: 4; }
+    .profile { order: 5; }
     .keys { display: none; }
   }
 </style>
