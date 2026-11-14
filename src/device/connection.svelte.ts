@@ -2,6 +2,7 @@
  * Verbindungsverwaltung (Svelte-5-Runes): Auto-Connect über `getDevices()` und `connect`-Events,
  * einmaliges Koppeln, Mock-Modus. Hält Transport, Session und den zuletzt gelesenen Zustand.
  */
+import { AndroidUsbTransport, describeUsb, isAndroidNative, UsbHid, type UsbDeviceDesc } from '../transport/android';
 import { MockTransport } from '../transport/mock';
 import type { DeviceInfo, HidTransport } from '../transport/types';
 import { describeDevice, grantedDevices, hasPeqReport, requestDevices, WebHidTransport, webHidSupported } from '../transport/webhid';
@@ -40,11 +41,25 @@ class Connection {
   }
 
   get kind(): HidTransport['kind'] | null { return this.transport?.kind ?? null; }
+  /** Kann die Plattform ein echtes Gerät ansprechen (WebHID oder Android-USB)? */
+  readonly canPair = isAndroidNative() || webHidSupported();
 
   /** Beim App-Start: freigegebene Geräte verbinden, auf An-/Abstecken hören. */
   async init(): Promise<void> {
     if (this.started) return;
     this.started = true;
+    if (isAndroidNative()) {
+      await UsbHid.addListener('attached', (d) => {
+        hexlog.info(`USB angesteckt: "${d.productName}"`);
+        if (!this.transport) void this.tryAndroid([d]);
+      });
+      await UsbHid.addListener('detached', () => { hexlog.warn('Gerät abgezogen'); void this.disconnect(); });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && !this.transport) void this.androidScan();
+      });
+      await this.androidScan();
+      return;
+    }
     if (!webHidSupported()) {
       this.status = 'nohid';
       hexlog.warn('Kein WebHID in diesem Browser (Chrome/Edge nötig). Mock-Modus verfügbar.');
@@ -63,8 +78,31 @@ class Connection {
     await this.tryDevices(await grantedDevices());
   }
 
+  private async androidScan(): Promise<void> {
+    try {
+      await this.tryAndroid((await UsbHid.list()).devices);
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  private async tryAndroid(devices: UsbDeviceDesc[]): Promise<void> {
+    if (!devices.length) return;
+    devices.forEach((d) => logDevice(describeUsb(d)));
+    const d = devices.find((x) => x.productId === 0x011d) ?? devices[0]!;
+    if (describeUsb(d).variant === 'walkplay') {
+      this.info = describeUsb(d);
+      this.status = 'unsupported';
+      this.error = `"${d.productName}" ist die WalkPlay-Variante (anderes Protokoll) und wird noch nicht unterstützt.`;
+      return;
+    }
+    // Ohne Berechtigung fragt Android hier einmal (nach „Immer verwenden“ nie wieder).
+    await this.connect(new AndroidUsbTransport(d));
+  }
+
   /** Einmaliges Koppeln (Nutzergeste). */
   async pair(): Promise<void> {
+    if (isAndroidNative()) return this.androidScan();
     try {
       const devices = await requestDevices();
       if (!devices.length) return;
@@ -104,6 +142,9 @@ class Connection {
       this.transport = t;
       this.info = t.info;
       if (t.kind === 'mock') logDevice(t.info);
+      t.onDisconnect?.(() => {
+        if (this.transport === t) void this.disconnect();
+      });
       this.session = new DawnSession(t);
       this.status = 'connected';
       hexlog.info(`Verbunden (${t.kind})`);

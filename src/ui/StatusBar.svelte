@@ -1,9 +1,8 @@
 <script lang="ts">
   import { app } from '../app/state.svelte';
   import { connection } from '../device/connection.svelte';
-  import { webHidSupported } from '../transport/webhid';
 
-  const hid = webHidSupported();
+  const hid = connection.canPair;
   const syncText = $derived(
     {
       offline: 'nicht verbunden',

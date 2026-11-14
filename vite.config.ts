@@ -9,6 +9,8 @@ export default defineConfig({
     svelte(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Registrierung manuell in main.ts – nicht in der Android-App (Capacitor)
+      injectRegister: false,
       includeAssets: ['icon.svg'],
       manifest: {
         name: 'DawnTune',
