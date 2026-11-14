@@ -102,10 +102,13 @@ Referenzen liegen in `./ref` (nicht im Build, per `.gitignore` ausgeschlossen). 
 - [x] Kotlin-Plugin `UsbHid` nach Contour `HidTransport.kt`: Interface 0 claimen, SET_REPORT/Interrupt-OUT, Interrupt-IN-Lesethread, Filter 0x4B, **eigene Allowlist im Kotlin-Code**
 - [x] `USB_DEVICE_ATTACHED` + `device_filter.xml` (35D8:011D); Interface wird bei App-Pause freigegeben (Lautstärketasten), bei Rückkehr neu geöffnet
 - [x] Gemeinsame Vektoren `tests/vectors/allowlist.json` + Hub-Mitschnitt im Kotlin-Unit-Test (`DawnAllowlistTest.kt`); die Frames selbst erzeugt auf beiden Plattformen derselbe TS-Codec
-- [ ] Signierte Release-APK per `./gradlew assembleRelease` – **blockiert:** auf dem Rechner fehlen JDK 17+ und Android SDK (nur Java 8). Kotlin-Tests ebenfalls noch nicht gelaufen.
+- [x] Toolchain: Temurin JDK 21 (winget), Android-Kommandozeilen-Tools in `~/Android/Sdk` (nicht `AppData/Local`: dort wird für die Desktop-App virtualisiert), Pakete `platforms/android-36`, `build-tools/35.0.0`, `platform-tools` (Lizenz vom Nutzer angenommen). Gradle-Distribution per curl vorgeladen (Wrapper-Download brach beim GitHub-Redirect ab), SHA-256 geprüft.
+- [x] Kotlin-Unit-Tests grün (`DawnAllowlistTest`: 56 erlaubte, 37 verbotene Frames, Hub-Sequenz gerahmt)
+- [x] Debug-APK baut (11,9 MB, alle 8851 Profile als Asset)
+- [ ] Signierte Release-APK per `./gradlew assembleRelease` – wartet auf Keystore (Nutzerentscheidung)
 
 ### M7 – Abschluss
-- [ ] README: Start Desktop (dev, build, PWA) und APK-Installation
+- [x] README: Start Desktop (dev, build, PWA) und APK-Installation, APK-Build, Keystore, DB-Neubau
 - [ ] Akzeptanzkriterien Abschnitt 9 abhaken
 
 ---
