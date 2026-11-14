@@ -29,13 +29,13 @@ echo "==> Paket: $PKG"
 
 STATE=/root/.dawntune-ctid
 
-# Alle Container mit Hostname „dawntune“. Hinweis: Ausgabe erst in eine Variable lesen – `pct config | grep -q`
+# Alle Container mit Hostname „dawntune“ oder „dawntune.<domain>“. Hinweis: Ausgabe erst in eine Variable lesen – `pct config | grep -q`
 # bricht wegen pipefail beim Treffer ab (SIGPIPE) und meldete so fälschlich „nicht gefunden“.
 find_by_name() {
   local id cfg
   for id in $(pct list | awk 'NR>1 {print $1}'); do
     cfg="$(pct config "$id" 2>/dev/null || true)"
-    if grep -qx "hostname: $NAME" <<<"$cfg"; then echo "$id"; fi
+    if grep -qE "^hostname: ${NAME}(\.[^ ]+)?$" <<<"$cfg"; then echo "$id"; fi
   done
 }
 exists() { pct status "$1" >/dev/null 2>&1; }
