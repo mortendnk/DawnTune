@@ -1,5 +1,5 @@
 /**
- * Prüft die erzeugte Profil-DB (public/db). Übersprungen, wenn die DB noch nicht gebaut wurde.
+ * Checks the generated profile DB (public/db). Skipped if the DB has not been built yet.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,24 +11,24 @@ const DB = join(__dirname, '..', 'public', 'db');
 const have = existsSync(join(DB, 'index.json'));
 const read = <T>(p: string): T => JSON.parse(readFileSync(join(DB, p), 'utf-8')) as T;
 
-describe.skipIf(!have)('Profil-DB', () => {
+describe.skipIf(!have)('Profile DB', () => {
   const index = have ? read<DbIndexFile>('index.json') : null;
   const meta = have ? read<DbMeta>('meta.json') : null;
 
-  it('ist vollständig (alle AutoEq-Messungen)', () => {
+  it('is complete (all AutoEq measurements)', () => {
     expect(index!.rows.length).toBeGreaterThan(8500);
     expect(meta!.grid).toHaveLength(128);
     expect(readdirSync(join(DB, 'p')).length).toBe(index!.rows.length);
   });
 
-  it('„dt 700“: DT 700 Pro X mit drei Varianten, oratory1990 empfohlen', () => {
+  it('"dt 700": DT 700 Pro X with three variants, oratory1990 recommended', () => {
     const rows = index!.rows.filter((r) => `${r[1]} ${r[2]}`.toLowerCase().includes('dt 700 pro x') && r[3] === '');
     expect(rows.map((r) => r[5]).sort()).toEqual(['Kuulokenurkka', 'Rtings', 'oratory1990']);
     expect(rows.find((r) => r[7] === 1)?.[5]).toBe('oratory1990');
     expect(rows.every((r) => r[1] === 'Beyerdynamic')).toBe(true);
   });
 
-  it('genau ein empfohlenes Profil pro Modell', () => {
+  it('exactly one recommended profile per model', () => {
     const rec = new Map<string, number>();
     for (const r of index!.rows) {
       const k = `${r[1]}|${r[2]}|${r[3]}`.toLowerCase();
@@ -37,7 +37,7 @@ describe.skipIf(!have)('Profil-DB', () => {
     expect([...rec.values()].every((n) => n === 1)).toBe(true);
   });
 
-  it('jedes Profil hat 8 Filter, die ohne Grenzverletzung ans Gerät gehen', () => {
+  it('every profile has 8 filters that go to the device without limit violations', () => {
     const bad: string[] = [];
     for (const r of index!.rows) {
       const p = read<DbProfile>(`p/${r[0]}.json`);

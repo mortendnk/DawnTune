@@ -1,14 +1,14 @@
 /**
- * Tippfehler-tolerante Suche über Hersteller + Modell (+ Variante).
- * Je Suchwort der beste Treffer unter den Namenswörtern: exakt > Präfix > Teilstring > Edit-Distanz ≤ 1 (≤ 2 ab 7 Zeichen).
- * Zusätzlich werden Leerzeichen ignoriert („hd650“ = „HD 650“, „dt700“ = „DT 700“).
+ * Typo-tolerant search over manufacturer + model (+ variant).
+ * For each search word, the best match among the name words: exact > prefix > substring > edit distance ≤ 1 (≤ 2 from 7 characters).
+ * Spaces are also ignored ("hd650" = "HD 650", "dt700" = "DT 700").
  */
 import type { FormFactor } from './types';
 
 export interface Searchable {
   display: string;
   form: FormFactor;
-  /** Anzahl Messquellen; verbreitete Modelle werden leicht bevorzugt. */
+  /** Number of measurement sources; widely measured models are slightly preferred. */
   profiles?: readonly unknown[];
 }
 
@@ -22,7 +22,7 @@ interface Prepared<T> {
 const norm = (s: string) =>
   s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
-/** Damerau-Levenshtein (optimal string alignment) mit Abbruch über `max`. */
+/** Damerau-Levenshtein (optimal string alignment) with early exit above `max`. */
 export function editDistance(a: string, b: string, max: number): number {
   if (Math.abs(a.length - b.length) > max) return max + 1;
   const prev2 = new Array<number>(b.length + 1).fill(0);
@@ -61,12 +61,12 @@ export class SearchIndex<T extends Searchable> {
       else if (tok.length >= 2 && w.includes(tok)) best = Math.max(best, 4);
       else if (tok.length >= 4) {
         const max = tok.length >= 7 ? 2 : 1;
-        // Präfix-tolerant: Wortanfang in Tokenlänge vergleichen
+        // Prefix-tolerant: compare the start of the word at token length
         const d = Math.min(editDistance(tok, w, max), editDistance(tok, w.slice(0, tok.length), max));
         if (d <= max) best = Math.max(best, d === 1 ? 5 : 3);
       }
     }
-    // Exakter Treffer ohne Leerzeichen („hd65“ in „hd650“) schlägt Tippfehler-Treffer, aber nicht ganze Wörter
+    // Exact match without spaces ("hd65" in "hd650") beats typo matches, but not whole words
     if (best < 8 && tok.length >= 3 && p.compact.includes(tok)) best = Math.max(best, 8);
     else if (best === 0 && tok.length >= 2 && p.compact.includes(tok)) best = 4;
     return best;
@@ -87,12 +87,12 @@ export class SearchIndex<T extends Searchable> {
         s += ts;
       }
       if (!ok) {
-        // ganze Anfrage ohne Leerzeichen als Teil des Namens ohne Leerzeichen („dt700pro“)
+        // whole query without spaces as part of the name without spaces ("dt700pro")
         if (qCompact.length >= 3 && p.compact.includes(qCompact)) s = 6 * tokens.length;
         else continue;
       }
       if (p.compact.startsWith(qCompact)) s += 3;
-      // kürzere Namen leicht bevorzugen (Grundmodell vor Sondervarianten)
+      // slightly prefer shorter names (base model before special variants)
       s -= p.words.length * 0.05;
       s += p.bonus;
       scored.push({ p, s });
@@ -104,7 +104,7 @@ export class SearchIndex<T extends Searchable> {
 
 export const FORM_LABEL: Record<FormFactor, string> = { 'over-ear': 'Over-Ear', 'in-ear': 'In-Ear', earbud: 'Earbud' };
 
-/** Gruppiert nach Formfaktor, Reihenfolge der Gruppen nach bestem Treffer. */
+/** Groups by form factor; groups are ordered by best match. */
 export function groupByForm<T extends Searchable>(results: readonly T[]): { form: FormFactor; items: T[] }[] {
   const groups: { form: FormFactor; items: T[] }[] = [];
   for (const r of results) {

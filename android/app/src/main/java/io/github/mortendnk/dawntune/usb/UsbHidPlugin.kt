@@ -24,13 +24,13 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 
 /**
- * USB-HID-Transport für den Moondrop Dawn Pro 2 (35D8:011D), nach Contour (`usb/HidTransport.kt`, Apache-2.0):
- * HID-Interface 0 mit `claimInterface(force = true)`, Output über den Interrupt-OUT-Endpoint oder SET_REPORT
- * (`controlTransfer(0x21, 0x09, (0x02 shl 8) or 0x4B, iface, buf64, 64, 1000)`), Input vom Interrupt-IN-Endpoint.
- * Das Protokoll (Frames, Request/Reply, Pacing) bleibt im gemeinsamen TypeScript-Code; hier nur Transport und eine
- * zweite Allowlist ([DawnAllowlist]) vor jedem Output.
+ * USB HID transport for the Moondrop Dawn Pro 2 (35D8:011D), modeled on Contour (`usb/HidTransport.kt`, Apache-2.0):
+ * HID interface 0 with `claimInterface(force = true)`, output via the interrupt OUT endpoint or SET_REPORT
+ * (`controlTransfer(0x21, 0x09, (0x02 shl 8) or 0x4B, iface, buf64, 64, 1000)`), input from the interrupt IN endpoint.
+ * The protocol (frames, request/reply, pacing) stays in the shared TypeScript code; this class only handles transport
+ * and a second allowlist ([DawnAllowlist]) before every output.
  *
- * Events an JS: `report` {reportId, data (hex, ohne Report-ID)}, `attached`, `detached`, `closed`.
+ * Events to JS: `report` {reportId, data (hex, without report ID)}, `attached`, `detached`, `closed`.
  */
 @CapacitorPlugin(name = "UsbHid")
 class UsbHidPlugin : Plugin() {
@@ -42,20 +42,20 @@ class UsbHidPlugin : Plugin() {
     }
 
     private val usb: UsbManager get() = context.getSystemService(Context.USB_SERVICE) as UsbManager
-    /** Schützt Öffnen, Senden und Schließen gegeneinander (Plugin-Thread vs. Main-Thread bei Pause/Detach). */
+    /** Serializes open, send and close (plugin thread vs. main thread on pause/detach). */
     private val lock = Any()
     @Volatile private var device: UsbDevice? = null
     @Volatile private var conn: UsbDeviceConnection? = null
     @Volatile private var intf: UsbInterface? = null
     @Volatile private var epIn: UsbEndpoint? = null
     @Volatile private var epOut: UsbEndpoint? = null
-    /** Nummer der aktuellen Sitzung; `close` mit einer alten Nummer schließt keine neuere Sitzung. */
+    /** Number of the current session; `close` with an old number does not close a newer session. */
     @Volatile private var sessionId = 0
     @Volatile private var running = false
     private var reader: Thread? = null
     private var pendingOpen: PluginCall? = null
     private var reopenOnResume = false
-    /** Zeitpunkt des letzten Output-Reports (Ruheerkennung vor dem Freigeben bei App-Pause). */
+    /** Time of the last output report (idle detection before releasing on app pause). */
     @Volatile private var lastSendAt = 0L
     private val main = Handler(Looper.getMainLooper())
     private var pauseRelease: Runnable? = null
@@ -68,7 +68,7 @@ class UsbHidPlugin : Plugin() {
                     val call = pendingOpen ?: return
                     pendingOpen = null
                     val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
-                    if (granted && dev != null) openDevice(dev, call) else call.reject("USB-Berechtigung verweigert")
+                    if (granted && dev != null) openDevice(dev, call) else call.reject("USB permission denied")
                 }
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> if (dev != null && isDawn(dev)) {
                     val sid = sessionId
@@ -92,7 +92,7 @@ class UsbHidPlugin : Plugin() {
         runCatching { context.unregisterReceiver(receiver) }
     }
 
-    /** USB_DEVICE_ATTACHED, während die App läuft (singleTask). */
+    /** USB_DEVICE_ATTACHED while the app is running (singleTask). */
     override fun handleOnNewIntent(intent: Intent) {
         if (intent.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
             intentDevice(intent)?.takeIf { isDawn(it) }?.let { notifyListeners("attached", describe(it)) }
@@ -100,9 +100,9 @@ class UsbHidPlugin : Plugin() {
     }
 
     /**
-     * Im Hintergrund das Interface freigeben, damit die Lautstärketasten (Report 0x03) wieder beim System landen –
-     * aber erst nach 1,5 s ohne Output, damit eine laufende Schreibsequenz samt Read-back nie abgeschnitten wird
-     * (spätestens nach 10 s).
+     * Release the interface in the background so the volume keys (report 0x03) go back to the system,
+     * but only after 1.5 s without output so a running write sequence including read-back is never cut off
+     * (after 10 s at the latest).
      */
     override fun handleOnPause() {
         if (conn == null) return
@@ -112,7 +112,7 @@ class UsbHidPlugin : Plugin() {
                 if (conn == null) return
                 val now = SystemClock.elapsedRealtime()
                 val closedSession = synchronized(lock) {
-                    // unter dem Lock erneut prüfen: kein Senden darf gerade laufen oder eben begonnen haben
+                    // re-check under the lock: no send may be running or have just started
                     if (SystemClock.elapsedRealtime() - lastSendAt < 1500 && now - started < 10_000) null
                     else { val sid = sessionId; closeLocked(); sid }
                 }
@@ -155,7 +155,7 @@ class UsbHidPlugin : Plugin() {
                 "%s 0x%02x %s %dB".format(if (e.direction == UsbConstants.USB_DIR_IN) "IN" else "OUT", e.address,
                     if (e.type == UsbConstants.USB_ENDPOINT_XFER_INT) "INT" else "T${e.type}", e.maxPacketSize)
             }
-            ifs.put("Interface ${f.id} alt ${f.alternateSetting} Klasse ${f.interfaceClass} | $eps")
+            ifs.put("Interface ${f.id} alt ${f.alternateSetting} class ${f.interfaceClass} | $eps")
         }
         put("interfaces", ifs)
     }
@@ -171,9 +171,9 @@ class UsbHidPlugin : Plugin() {
     fun open(call: PluginCall) {
         val name = call.getString("deviceName")
         val dev = usb.deviceList.values.firstOrNull { isDawn(it) && (name == null || it.deviceName == name) }
-            ?: return call.reject("Kein Dawn Pro 2 (35D8:011D) angeschlossen")
+            ?: return call.reject("No Dawn Pro 2 (35D8:011D) connected")
         if (usb.hasPermission(dev)) return openDevice(dev, call)
-        pendingOpen?.reject("abgelöst")
+        pendingOpen?.reject("superseded")
         pendingOpen = call
         val intent = Intent(ACTION_PERMISSION).setPackage(context.packageName)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
@@ -186,7 +186,7 @@ class UsbHidPlugin : Plugin() {
         closeLocked()
         val hids = (0 until dev.interfaceCount).map { dev.getInterface(it) }
             .filter { it.interfaceClass == UsbConstants.USB_CLASS_HID && it.alternateSetting == 0 }
-        val target = hids.firstOrNull { it.id == 0 } ?: hids.firstOrNull() ?: return call.reject("Kein HID-Interface")
+        val target = hids.firstOrNull { it.id == 0 } ?: hids.firstOrNull() ?: return call.reject("No HID interface")
         var inEp: UsbEndpoint? = null
         var outEp: UsbEndpoint? = null
         for (i in 0 until target.endpointCount) {
@@ -194,11 +194,11 @@ class UsbHidPlugin : Plugin() {
             if (ep.type != UsbConstants.USB_ENDPOINT_XFER_INT) continue
             if (ep.direction == UsbConstants.USB_DIR_IN) inEp = inEp ?: ep else outEp = outEp ?: ep
         }
-        if (inEp == null) return call.reject("HID-Interface ${target.id} ohne Interrupt-IN")
-        val c = usb.openDevice(dev) ?: return call.reject("openDevice fehlgeschlagen (Berechtigung?)")
+        if (inEp == null) return call.reject("HID interface ${target.id} has no interrupt IN")
+        val c = usb.openDevice(dev) ?: return call.reject("openDevice failed (permission?)")
         if (!c.claimInterface(target, true)) {
             c.close()
-            return call.reject("claimInterface(${target.id}) fehlgeschlagen")
+            return call.reject("claimInterface(${target.id}) failed")
         }
         device = dev; conn = c; intf = target; epIn = inEp; epOut = outEp
         sessionId++
@@ -230,26 +230,26 @@ class UsbHidPlugin : Plugin() {
 
     @PluginMethod
     fun send(call: PluginCall) {
-        val reportId = call.getInt("reportId") ?: return call.reject("reportId fehlt")
-        val hex = call.getString("data") ?: return call.reject("data fehlt")
+        val reportId = call.getInt("reportId") ?: return call.reject("reportId missing")
+        val hex = call.getString("data") ?: return call.reject("data missing")
         val payload = try {
             hex.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.map { it.toInt(16).toByte() }.toByteArray()
         } catch (e: NumberFormatException) {
-            return call.reject("data ist kein Hex")
+            return call.reject("data is not hex")
         }
         val frame = try {
             DawnAllowlist.guardAndFrame(reportId, payload)
         } catch (e: IllegalArgumentException) {
-            return call.reject(e.message ?: "Frame gesperrt")
+            return call.reject(e.message ?: "Frame blocked")
         }
         val n = synchronized(lock) {
-            val c = conn ?: return call.reject("Nicht geöffnet")
+            val c = conn ?: return call.reject("Not open")
             lastSendAt = SystemClock.elapsedRealtime()
             val out = epOut
             if (out != null) c.bulkTransfer(out, frame, frame.size, TIMEOUT_MS)
             else c.controlTransfer(0x21, 0x09, (0x02 shl 8) or reportId, intf?.id ?: 0, frame, frame.size, TIMEOUT_MS)
         }
-        if (n != frame.size) return call.reject("Output-Report fehlgeschlagen ($n von ${frame.size} Byte)")
+        if (n != frame.size) return call.reject("Output report failed ($n of ${frame.size} bytes)")
         call.resolve()
     }
 

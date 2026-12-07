@@ -1,11 +1,11 @@
 /**
- * Tolerantes Einlesen von Kurven und PEQ-Dateien.
- * - Kurven: AutoEq-CSV (`frequency,raw`), squig.link-Export, REW-Textexport, beliebige 2-Spalten-Tabellen
- *   (Trennzeichen Komma/Semikolon/Tab/Leerzeichen, Dezimalkomma bei ;/Tab, Kommentarzeilen) → Gitter, 1 kHz = 0 dB.
- * - GraphicEQ (Equalizer APO / Wavelet): ist eine EQ-Kurve (nicht Frequenzgang) → direkt fitten.
+ * Tolerant import of curves and PEQ files.
+ * - Curves: AutoEq CSV (`frequency,raw`), squig.link export, REW text export, any 2-column table
+ *   (separator comma/semicolon/tab/space, decimal comma with ;/tab, comment lines) → grid, 1 kHz = 0 dB.
+ * - GraphicEQ (Equalizer APO / Wavelet): an EQ curve (not a frequency response) → fit directly.
  * - PEQ: AutoEq ParametricEQ.txt / Equalizer APO config.txt / squig.link (`Filter n: ON PK Fc … Gain … Q …`, `Preamp:`),
- *   JSON mit Bandlisten (Poweramp/Wavelet-artig, String-Typen).
- * Shelves aus EAPO/AutoEq sind RBJ-Q-Form; das Gerät spielt Slope-Form → exakte Umrechnung Q → S ({@link shelfQToSlope}).
+ *   JSON with band lists (Poweramp/Wavelet-style, string types).
+ * Shelves from EAPO/AutoEq use the RBJ Q-form; the device plays slope form → exact conversion Q → S ({@link shelfQToSlope}).
  */
 import type { Band, FilterTypeName } from '../core/types';
 
@@ -15,18 +15,18 @@ export type ImportResult =
   | { kind: 'eqcurve'; freqs: number[]; values: number[]; warnings: string[] };
 
 /**
- * RBJ-Shelf Q-Form → Slope-Form mit identischem Betragsgang: 1/Q² = (A + 1/A)(1/S − 1) + 2.
- * null, wenn keine positive Slope existiert.
+ * RBJ shelf Q-form → slope form with identical magnitude response: 1/Q² = (A + 1/A)(1/S − 1) + 2.
+ * null if no positive slope exists.
  */
 export function shelfQToSlope(q: number, gainDb: number): number | null {
   const a = Math.pow(10, gainDb / 40);
-  if (Math.abs(gainDb) < 1e-9) return q; // Form egal
+  if (Math.abs(gainDb) < 1e-9) return q; // shape irrelevant
   const invS = (1 / (q * q) - 2) / (a + 1 / a) + 1;
   if (!(invS > 0)) return null;
   return 1 / invS;
 }
 
-/** Umkehrung von {@link shelfQToSlope}: Slope-Form (Gerät) → RBJ-Q-Form (EAPO/AutoEq). null, wenn keine reelle Q-Form existiert. */
+/** Inverse of {@link shelfQToSlope}: slope form (device) → RBJ Q-form (EAPO/AutoEq). null if no real Q-form exists. */
 export function slopeToShelfQ(s: number, gainDb: number): number | null {
   const a = Math.pow(10, gainDb / 40);
   if (Math.abs(gainDb) < 1e-9) return s;
@@ -34,7 +34,7 @@ export function slopeToShelfQ(s: number, gainDb: number): number | null {
   return invQ2 > 0 ? 1 / Math.sqrt(invQ2) : null;
 }
 
-/** Equalizer-APO-/AutoEq-Text der aktuellen Bänder (Shelf-Q in RBJ-Q-Form umgerechnet). */
+/** Equalizer APO / AutoEq text of the current bands (shelf Q converted to RBJ Q-form). */
 export function toEapo(bands: readonly Band[], preamp: number): string {
   const type = { PK: 'PK', LS: 'LSC', HS: 'HSC', LP: 'LPQ', HP: 'HPQ' } as const;
   const lines = [`Preamp: ${preamp.toFixed(1)} dB`];
@@ -55,7 +55,7 @@ function toNum(s: string, decimalComma: boolean): number | null {
   return NUM.test(t) ? Number(t) : null;
 }
 
-/** Zwei Zahlenspalten (Frequenz, Wert) aus beliebigem Tabellentext. */
+/** Two numeric columns (frequency, value) from arbitrary table text. */
 export function parseTable(text: string): { f: number[]; v: number[] } {
   const f: number[] = [];
   const v: number[] = [];
@@ -76,14 +76,14 @@ export function parseTable(text: string): { f: number[]; v: number[] } {
     if (nums.length < 2) continue;
     const [fr, val] = nums as [number, number];
     if (!(fr > 0 && Number.isFinite(val))) continue;
-    if (f.length && fr <= (f[f.length - 1] as number)) continue; // nur aufsteigend
+    if (f.length && fr <= (f[f.length - 1] as number)) continue; // ascending only
     f.push(fr);
     v.push(val);
   }
   return { f, v };
 }
 
-/** Log-Interpolation auf das Gitter, außerhalb konstant fortgesetzt. */
+/** Log interpolation onto the grid, extended as constant outside the range. */
 export function resample(f: readonly number[], v: readonly number[], grid: readonly number[]): number[] {
   const lf = f.map(Math.log);
   return grid.map((g) => {
@@ -117,13 +117,13 @@ function shelfFromQForm(type: FilterTypeName, freq: number, gain: number, q: num
   if (type !== 'LS' && type !== 'HS') return { type, freq, gain, q };
   const s = shelfQToSlope(q, gain);
   if (s === null) {
-    warnings.push(`Filter ${n}: Shelf-Q ${q} hat keine Slope-Entsprechung, S = 1 verwendet`);
+    warnings.push(`Filter ${n}: shelf Q ${q} has no slope equivalent, using S = 1`);
     return { type, freq, gain, q: 1 };
   }
   return { type, freq, gain, q: Math.round(s * 1000) / 1000 };
 }
 
-/** Equalizer-APO-/AutoEq-/squig-Text. */
+/** Equalizer APO / AutoEq / squig text. */
 export function parseEapo(text: string): { bands: Band[]; preamp: number | null; warnings: string[] } | null {
   const warnings: string[] = [];
   const bands: Band[] = [];
@@ -143,7 +143,7 @@ export function parseEapo(text: string): { bands: Band[]; preamp: number | null;
     const g = /gain\s*([-+]?[\d.]+)\s*db/i.exec(rest);
     const q = /\bq\s*([\d.]+)/i.exec(rest);
     const bw = /\bbw\s*oct\s*([\d.]+)/i.exec(rest);
-    if (!type || !fc) { warnings.push(`Filter ${n}: "${line}" nicht unterstützt, übersprungen`); continue; }
+    if (!type || !fc) { warnings.push(`Filter ${n}: "${line}" not supported, skipped`); continue; }
     let qq = q ? Number(q[1]) : 0.707;
     if (!q && bw) { const b = Number(bw[1]); qq = Math.sqrt(2 ** b) / (2 ** b - 1); }
     if (!q && !bw && (type === 'LS' || type === 'HS')) qq = 0.707;
@@ -153,7 +153,7 @@ export function parseEapo(text: string): { bands: Band[]; preamp: number | null;
   return { bands, preamp, warnings };
 }
 
-/** JSON mit Bandliste (Poweramp-/Wavelet-artig oder eigenes Format). */
+/** JSON with a band list (Poweramp/Wavelet-style or own format). */
 export function parsePeqJson(text: string): { bands: Band[]; preamp: number | null; warnings: string[] } | null {
   let data: unknown;
   try { data = JSON.parse(text); } catch { return null; }
@@ -171,8 +171,8 @@ export function parsePeqJson(text: string): { bands: Band[]; preamp: number | nu
     if (b.enabled === false) return;
     let type: FilterTypeName | undefined;
     if (typeof tRaw === 'string') type = TYPE_MAP[tRaw.toUpperCase().replace(/[\s-]/g, '')];
-    else warnings.push(`Band ${i + 1}: numerischer Typ ${String(tRaw)} unbekannt, als PK übernommen`);
-    if (!Number.isFinite(freq)) { warnings.push(`Band ${i + 1}: keine Frequenz`); return; }
+    else warnings.push(`Band ${i + 1}: numeric type ${String(tRaw)} unknown, treated as PK`);
+    if (!Number.isFinite(freq)) { warnings.push(`Band ${i + 1}: no frequency`); return; }
     bands.push(shelfFromQForm(type ?? 'PK', freq, gain, q, warnings, i + 1));
   });
   if (!bands.length) return null;
@@ -192,19 +192,19 @@ function parseGraphicEq(text: string): { f: number[]; v: number[] } | null {
   return f.length >= 10 ? { f, v } : null;
 }
 
-/** Erkennt das Format und liefert Bänder oder eine Kurve (auf `grid`, 1 kHz = 0 dB). */
+/** Detects the format and returns bands or a curve (on `grid`, 1 kHz = 0 dB). */
 export function importText(text: string, grid: readonly number[]): ImportResult {
   const geq = parseGraphicEq(text);
   if (geq) return { kind: 'eqcurve', freqs: [...grid], values: resample(geq.f, geq.v, grid), warnings: [] };
   const peq = parseEapo(text) ?? (text.trim().startsWith('{') || text.trim().startsWith('[') ? parsePeqJson(text) : null);
   if (peq) {
     const warnings = [...peq.warnings];
-    if (peq.bands.length > 8) warnings.push(`${peq.bands.length} Filter – das Gerät hat 8. „Auf 8 neu fitten“ verwenden.`);
+    if (peq.bands.length > 8) warnings.push(`${peq.bands.length} filters – the device has 8. Use "Refit to 8".`);
     return { kind: 'peq', bands: peq.bands, preamp: peq.preamp, warnings };
   }
   const t = parseTable(text);
-  if (t.f.length < 10) throw new Error('Kein bekanntes Format: weder PEQ-Filter noch Frequenzgang mit mindestens 10 Punkten gefunden.');
+  if (t.f.length < 10) throw new Error('Unknown format: found neither PEQ filters nor a frequency response with at least 10 points.');
   const warnings: string[] = [];
-  if ((t.f[0] as number) > 30 || (t.f[t.f.length - 1] as number) < 15000) warnings.push(`Kurve deckt nur ${Math.round(t.f[0] as number)}–${Math.round(t.f[t.f.length - 1] as number)} Hz ab; Ränder konstant fortgesetzt.`);
+  if ((t.f[0] as number) > 30 || (t.f[t.f.length - 1] as number) < 15000) warnings.push(`Curve only covers ${Math.round(t.f[0] as number)}–${Math.round(t.f[t.f.length - 1] as number)} Hz; edges extended as constant.`);
   return { kind: 'curve', freqs: [...grid], values: normalizeAt1k(grid, resample(t.f, t.v, grid)), warnings };
 }

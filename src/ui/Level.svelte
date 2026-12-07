@@ -1,13 +1,14 @@
 <script lang="ts">
-  /** Großer Pegelregler (TASK.md §3): digital über den Pre-Gain des Geräts, als Offset auf den Profil-Preamp. */
+  /** Large level control (docs/TASK.md §3): digital via the device pre-gain, as an offset on the profile preamp. */
   import { app } from '../app/state.svelte';
+  import { t } from '../i18n/index.svelte';
 
   const pct = $derived(((app.settings.level + 30) / 30) * 100);
 </script>
 
 <section class="level">
   <div class="head">
-    <span class="lbl">Pegel</span>
+    <span class="lbl">{t('level.label')}</span>
     <span class="num val">{app.settings.level === 0 ? '0' : app.settings.level.toFixed(1)} dB</span>
   </div>
   <input
@@ -15,13 +16,13 @@
     style="--pct: {pct}%"
     oninput={(e) => app.setLevel(Number((e.currentTarget as HTMLInputElement).value), false)}
     onchange={(e) => app.setLevel(Number((e.currentTarget as HTMLInputElement).value), true)}
-    aria-label="Pegel"
+    aria-label={t('level.label')}
   />
   <div class="foot muted">
-    <span>digital über Pre-Gain (gesamt {app.effectivePreamp.toFixed(1)} dB)</span>
-    <label title="Live: wirkt sofort beim Ziehen, gespeichert wird 1,5 s nach dem Loslassen. Aus: erst nach dem Loslassen senden.">
+    <span>{t('level.total', { db: app.effectivePreamp.toFixed(1) })}</span>
+    <label title={t('level.liveTitle')}>
       <input type="checkbox" checked={app.settings.levelLive} onchange={(e) => app.setSetting('levelLive', (e.currentTarget as HTMLInputElement).checked)} />
-      live
+      {t('level.live')}
     </label>
   </div>
 </section>

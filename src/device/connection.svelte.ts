@@ -1,6 +1,6 @@
 /**
- * Verbindungsverwaltung (Svelte-5-Runes): Auto-Connect über `getDevices()` und `connect`-Events,
- * einmaliges Koppeln, Mock-Modus. Hält Transport, Session und den zuletzt gelesenen Zustand.
+ * Connection management (Svelte 5 runes): auto-connect via `getDevices()` and `connect` events,
+ * one-time pairing, mock mode. Holds transport, session and the last read state.
  */
 import { AndroidUsbTransport, describeUsb, isAndroidNative, UsbHid, type UsbDeviceDesc } from '../transport/android';
 import { MockTransport } from '../transport/mock';
@@ -8,13 +8,14 @@ import type { DeviceInfo, HidTransport } from '../transport/types';
 import { describeDevice, grantedDevices, hasPeqReport, requestDevices, WebHidTransport, webHidSupported } from '../transport/webhid';
 import { hexlog } from './log';
 import { DawnSession, type Snapshot } from './session';
+import { t as tr } from '../i18n/index.svelte';
 
 export type ConnStatus = 'idle' | 'nohid' | 'connecting' | 'connected' | 'unsupported' | 'error';
 
 const hex4 = (n: number) => n.toString(16).toUpperCase().padStart(4, '0');
 
 function logDevice(info: DeviceInfo): void {
-  hexlog.info(`Gerät: "${info.productName}" VID:PID ${hex4(info.vendorId)}:${hex4(info.productId)} → Variante ${info.variant}`);
+  hexlog.info(`Device: "${info.productName}" VID:PID ${hex4(info.vendorId)}:${hex4(info.productId)} → variant ${info.variant}`);
   info.collections.forEach((c, i) => hexlog.info(`  Collection ${i}: ${c}`));
 }
 
@@ -30,7 +31,7 @@ class Connection {
   private started = false;
   private snapshotListeners = new Set<(s: Snapshot, origin: 'read' | 'write') => void>();
 
-  /** Benachrichtigt bei jedem neuen Gerätezustand (Read beim Verbinden/„Lesen“ oder Read-back nach einem Write). */
+  /** Notified on every new device state (read on connect/"Read" or read-back after a write). */
   onSnapshot(cb: (s: Snapshot, origin: 'read' | 'write') => void): () => void {
     this.snapshotListeners.add(cb);
     return () => this.snapshotListeners.delete(cb);
@@ -41,19 +42,19 @@ class Connection {
   }
 
   get kind(): HidTransport['kind'] | null { return this.transport?.kind ?? null; }
-  /** Kann die Plattform ein echtes Gerät ansprechen (WebHID oder Android-USB)? */
+  /** Can the platform talk to a real device (WebHID or Android USB)? */
   readonly canPair = isAndroidNative() || webHidSupported();
 
-  /** Beim App-Start: freigegebene Geräte verbinden, auf An-/Abstecken hören. */
+  /** On app start: connect permitted devices, listen for plug/unplug. */
   async init(): Promise<void> {
     if (this.started) return;
     this.started = true;
     if (isAndroidNative()) {
       await UsbHid.addListener('attached', (d) => {
-        hexlog.info(`USB angesteckt: "${d.productName}"`);
+        hexlog.info(`USB attached: "${d.productName}"`);
         if (!this.transport && !this.connecting) void this.tryAndroid([d]);
       });
-      await UsbHid.addListener('detached', () => { hexlog.warn('Gerät abgezogen'); void this.disconnect(); });
+      await UsbHid.addListener('detached', () => { hexlog.warn('Device unplugged'); void this.disconnect(); });
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && !this.transport && !this.connecting) void this.androidScan();
       });
@@ -62,16 +63,16 @@ class Connection {
     }
     if (!webHidSupported()) {
       this.status = 'nohid';
-      hexlog.warn('Kein WebHID in diesem Browser (Chrome/Edge nötig). Mock-Modus verfügbar.');
+      hexlog.warn('No WebHID in this browser (Chrome/Edge required). Mock mode available.');
       return;
     }
     navigator.hid.addEventListener('connect', (e) => {
-      hexlog.info(`connect-Event: "${e.device.productName}"`);
+      hexlog.info(`connect event: "${e.device.productName}"`);
       if (!this.transport && !this.connecting) void this.tryDevices([e.device]);
     });
     navigator.hid.addEventListener('disconnect', (e) => {
       if (this.transport instanceof WebHidTransport && this.transport.device === e.device) {
-        hexlog.warn('Gerät abgezogen');
+        hexlog.warn('Device unplugged');
         void this.disconnect();
       }
     });
@@ -93,10 +94,10 @@ class Connection {
     if (describeUsb(d).variant === 'walkplay') {
       this.info = describeUsb(d);
       this.status = 'unsupported';
-      this.error = `"${d.productName}" ist die WalkPlay-Variante (anderes Protokoll) und wird noch nicht unterstützt.`;
+      this.error = tr('msg.walkplay', { name: d.productName });
       return;
     }
-    // Ohne Berechtigung fragt Android hier einmal (nach „Immer verwenden“ nie wieder).
+    // Without permission Android asks here once (never again after "Always use").
     await this.connect(new AndroidUsbTransport(d));
   }
 
@@ -126,26 +127,24 @@ class Connection {
       const walk = devices.find((d) => describeDevice(d).variant === 'walkplay');
       this.info = describeDevice(walk ?? devices[0]!);
       this.status = 'unsupported';
-      this.error = walk
-        ? `"${walk.productName}" ist die WalkPlay-Variante (anderes Protokoll) und wird noch nicht unterstützt.`
-        : 'Kein Dawn Pro 2 (35D8:011D, "DAWN PRO2") mit Report 0x4B gefunden.';
+      this.error = walk ? tr('msg.walkplay', { name: walk.productName }) : tr('msg.noDawn');
       hexlog.warn(this.error);
       return;
     }
     await this.connect(new WebHidTransport(candidate));
   }
 
-  /** Läuft gerade ein Verbindungsaufbau? Verhindert doppelte Verbindungen (Android-Resume: attached + visibilitychange). */
+  /** Is a connection attempt running? Prevents double connections (Android resume: attached + visibilitychange). */
   private connecting: Promise<void> | null = null;
 
   private connect(t: HidTransport): Promise<void> {
     if (this.connecting) {
-      hexlog.info('Verbindungsaufbau läuft bereits – übersprungen');
+      hexlog.info('Connection attempt already running – skipped');
       return this.connecting;
     }
-    // Sperre spätestens nach 15 s lösen (z. B. offener Android-Berechtigungsdialog, hängendes open())
+    // Release the lock after 15 s at the latest (e.g. open Android permission dialog, hanging open())
     const timeout = new Promise<void>((resolve) => setTimeout(() => {
-      hexlog.warn('Verbindungsaufbau dauert zu lange – erneuter Versuch möglich');
+      hexlog.warn('Connecting takes too long – a new attempt is possible');
       resolve();
     }, 15000));
     this.connecting = Promise.race([this.doConnect(t), timeout]).finally(() => { this.connecting = null; });
@@ -166,14 +165,14 @@ class Connection {
       });
       this.session = new DawnSession(t);
       this.status = 'connected';
-      hexlog.info(`Verbunden (${t.kind})`);
+      hexlog.info(`Connected (${t.kind})`);
       await this.readAll();
       if (!this.snapshot) {
-        // Erster Read fehlgeschlagen: nicht halb verbunden bleiben
+        // First read failed: don't stay half-connected
         const msg = this.error;
         await this.disconnect();
         this.status = 'error';
-        this.error = msg ?? 'Gerät antwortet nicht';
+        this.error = msg ?? tr('msg.noResponse');
       }
     } catch (e) {
       await t.close().catch(() => undefined);
@@ -192,15 +191,15 @@ class Connection {
         const fw = await s.readFirmware();
         this.firmware = fw.text || `roh: ${fw.raw.slice(0, 8).join(' ')}`;
       } catch (e) {
-        hexlog.warn(`Firmware nicht lesbar: ${(e as Error).message}`);
+        hexlog.warn(`Firmware not readable: ${(e as Error).message}`);
       }
       this.setSnapshot(await s.read(true), 'read');
       this.error = null;
-      hexlog.info(`EQ-Index ${this.snapshot!.index}${this.snapshot!.writable ? ' (Custom-PEQ)' : ' (Werkspreset – Schreiben gesperrt)'}`);
+      hexlog.info(`EQ index ${this.snapshot!.index}${this.snapshot!.writable ? ' (custom PEQ)' : ' (factory preset – writing blocked)'}`);
     } catch (e) {
-      // Lesefehler bei bestehender Verbindung: melden, aber verbunden bleiben
+      // Read error on an existing connection: report it but stay connected
       this.error = e instanceof Error ? e.message : String(e);
-      hexlog.error(`Lesen fehlgeschlagen: ${this.error}`);
+      hexlog.error(`Read failed: ${this.error}`);
     } finally {
       this.busy = false;
     }

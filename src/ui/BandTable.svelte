@@ -1,9 +1,10 @@
 <script lang="ts">
   import { app } from '../app/state.svelte';
+  import { t } from '../i18n/index.svelte';
   import { autoPreampDb } from '../core/dsp';
   import type { FilterTypeName } from '../core/types';
 
-  // Schmale Bildschirme: Kurzformen (LS/HS/PK/LP/HP), damit die Typspalte nicht abschneidet
+  // Narrow screens: short forms (LS/HS/PK/LP/HP) so the type column doesn't get cut off
   let narrow = $state(typeof matchMedia !== 'undefined' && matchMedia('(max-width: 600px)').matches);
   $effect(() => {
     const mq = matchMedia('(max-width: 600px)');
@@ -11,9 +12,7 @@
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   });
-  const TYPES: { v: FilterTypeName; label: string }[] = [
-    { v: 'PK', label: 'Peak' }, { v: 'LS', label: 'Low Shelf' }, { v: 'HS', label: 'High Shelf' }, { v: 'LP', label: 'Low Pass' }, { v: 'HP', label: 'High Pass' },
-  ];
+  const TYPES: FilterTypeName[] = ['PK', 'LS', 'HS', 'LP', 'HP'];
 
   function num(e: Event): number | null {
     const v = Number((e.currentTarget as HTMLInputElement).value.replace(',', '.'));
@@ -34,27 +33,27 @@
 
 <div class="table" role="grid">
   <div class="head">
-    <span>#</span><span>Typ</span><span>Frequenz</span><span>Gain</span><span>Q</span>
+    <span>#</span><span>{t('bands.type')}</span><span>{t('bands.freq')}</span><span>{t('bands.gain')}</span><span>{t('bands.q')}</span>
   </div>
   {#each app.current.bands as b, i (i)}
     <div class="row" class:sel={i === app.selected} role="row" tabindex="-1" onclick={() => (app.selected = i)} onkeydown={() => {}}>
       <span class="idx">{i + 1}</span>
-      <select value={b.type} onchange={(e) => setType(i, e)} aria-label="Typ Band {i + 1}">
-        {#each TYPES as t (t.v)}<option value={t.v}>{narrow ? t.v : t.label}</option>{/each}
+      <select value={b.type} onchange={(e) => setType(i, e)} aria-label={t('bands.typeAria', { n: i + 1 })}>
+        {#each TYPES as ty (ty)}<option value={ty}>{narrow ? ty : t(`bands.${ty}`)}</option>{/each}
       </select>
-      <label class="field"><input class="num" type="text" inputmode="decimal" value={b.freq} onchange={(e) => edit(i, 'freq', e)} aria-label="Frequenz Band {i + 1}" title={fmtF(b.freq) + ' Hz'} /><span>Hz</span></label>
-      <label class="field"><input class="num" type="text" inputmode="decimal" value={b.type === 'LP' || b.type === 'HP' ? '–' : b.gain.toFixed(1)} disabled={b.type === 'LP' || b.type === 'HP'} onchange={(e) => edit(i, 'gain', e)} aria-label="Gain Band {i + 1}" /><span>dB</span></label>
-      <label class="field"><input class="num" type="text" inputmode="decimal" value={b.q.toFixed(2)} onchange={(e) => edit(i, 'q', e)} aria-label="Q Band {i + 1}" /></label>
+      <label class="field"><input class="num" type="text" inputmode="decimal" value={b.freq} onchange={(e) => edit(i, 'freq', e)} aria-label={t('bands.freqAria', { n: i + 1 })} title={fmtF(b.freq) + ' Hz'} /><span>Hz</span></label>
+      <label class="field"><input class="num" type="text" inputmode="decimal" value={b.type === 'LP' || b.type === 'HP' ? '–' : b.gain.toFixed(1)} disabled={b.type === 'LP' || b.type === 'HP'} onchange={(e) => edit(i, 'gain', e)} aria-label={t('bands.gainAria', { n: i + 1 })} /><span>dB</span></label>
+      <label class="field"><input class="num" type="text" inputmode="decimal" value={b.q.toFixed(2)} onchange={(e) => edit(i, 'q', e)} aria-label={t('bands.qAria', { n: i + 1 })} /></label>
     </div>
   {/each}
   <div class="pre">
-    <span class="lbl">Preamp</span>
+    <span class="lbl">{t('bands.preamp')}</span>
     <input type="range" min="-30" max="0" step="0.1" value={app.current.preamp}
       onpointerdown={() => app.beginEdit()}
       oninput={(e) => app.setPreamp(Number((e.currentTarget as HTMLInputElement).value), false)}
-      onchange={() => app.commit()} aria-label="Preamp" />
+      onchange={() => app.commit()} aria-label={t('bands.preamp')} />
     <span class="num val">{app.current.preamp.toFixed(1)} dB</span>
-    <button class="ghost small" onclick={() => { app.beginEdit(); app.setPreamp(autoPreampDb(app.current.bands)); }} title="−max(Summenkurve)">Auto</button>
+    <button class="ghost small" onclick={() => { app.beginEdit(); app.setPreamp(autoPreampDb(app.current.bands)); }} title={t('bands.autoTitle')}>{t('bands.auto')}</button>
   </div>
   {#if app.issues.length}
     <div class="issues">{#each app.issues as m (m)}<div>{m}</div>{/each}</div>

@@ -9,6 +9,7 @@
   import ProfilePanel from './ProfilePanel.svelte';
   import Search from './Search.svelte';
   import StatusBar from './StatusBar.svelte';
+  import { t } from '../i18n/index.svelte';
 
   let searchEl: HTMLInputElement | undefined = $state();
 
@@ -52,8 +53,8 @@
 
 {#if connection.status === 'connected' && !app.settings.hintDone}
   <div class="hint">
-    <span><b>Custom-EQ am Gerät aktivieren:</b> beide Lautstärketasten 2 s halten, bis die LED orange leuchtet. Nach jedem Einstecken ist er aus, und die App kann den Zustand nicht auslesen.</span>
-    <button class="ghost" onclick={() => app.setSetting('hintDone', true)}>Erledigt</button>
+    <span><b>{t('hint.title')}</b> {t('hint.text')}</span>
+    <button class="ghost" onclick={() => app.setSetting('hintDone', true)}>{t('hint.done')}</button>
   </div>
 {/if}
 
@@ -74,9 +75,9 @@
 {/if}
 
 <footer class="keys muted">
-  <span><kbd>/</kbd> Suche</span><span><kbd>Enter</kbd> wählen &amp; senden</span><span><kbd>1</kbd>–<kbd>8</kbd> Band</span>
-  <span><kbd>←</kbd><kbd>→</kbd> Freq</span><span><kbd>↑</kbd><kbd>↓</kbd> Gain</span><span><kbd>[</kbd><kbd>]</kbd>/Mausrad Q</span>
-  <span><kbd>Shift</kbd> grob</span><span><kbd>Strg</kbd>+<kbd>Z</kbd> Undo</span><span><kbd>Strg</kbd>+<kbd>S</kbd> Senden</span>
+  <span><kbd>/</kbd> {t('keys.search')}</span><span><kbd>Enter</kbd> {t('keys.select')}</span><span><kbd>1</kbd>–<kbd>8</kbd> {t('keys.band')}</span>
+  <span><kbd>←</kbd><kbd>→</kbd> {t('keys.freq')}</span><span><kbd>↑</kbd><kbd>↓</kbd> {t('keys.gain')}</span><span><kbd>[</kbd><kbd>]</kbd>/{t('keys.q')}</span>
+  <span><kbd>Shift</kbd> {t('keys.coarse')}</span><span><kbd>{t('keys.ctrl')}</kbd>+<kbd>Z</kbd> {t('keys.undo')}</span><span><kbd>{t('keys.ctrl')}</kbd>+<kbd>S</kbd> {t('keys.send')}</span>
 </footer>
 
 <style>
@@ -91,7 +92,7 @@
   .keys { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center; padding: 6px 20px 18px; font-size: 12px; }
   kbd { font: inherit; font-size: 11px; padding: 1px 5px; border-radius: 4px; background: var(--surface-2); color: var(--muted); margin: 0 1px; }
   @media (max-width: 900px) {
-    /* Handy: Suche oben, Kurve, Bandliste, dann Profil/Target */
+    /* Phone: search on top, then level, curve, band list, profile/target */
     main { display: flex; flex-direction: column; padding: 12px; gap: 16px; }
     .left, .right { display: contents; }
     .search { order: 1; }

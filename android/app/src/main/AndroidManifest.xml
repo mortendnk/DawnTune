@@ -19,7 +19,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Dongle einstecken öffnet die App; nach „Immer für dieses Gerät verwenden“ ohne Dialog -->
+            <!-- Plugging in the dongle opens the app; no dialog after "Always use for this device" -->
             <intent-filter>
                 <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
             </intent-filter>

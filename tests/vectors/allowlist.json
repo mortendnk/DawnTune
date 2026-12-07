@@ -1,5 +1,5 @@
 {
- "_source": "Erzeugt aus dem TS-Codec (src/core/codec.ts) und dem Hub-Mitschnitt; gilt für src/core/allowlist.ts und DawnAllowlist.kt. Payload ohne Report-ID.",
+ "_source": "Generated from the TS codec (src/core/codec.ts) and the Hub capture; applies to src/core/allowlist.ts and DawnAllowlist.kt. Payload without report ID.",
  "allowed": [
   "80 0f 00",
   "80 0c",
@@ -62,27 +62,27 @@
   {
    "reportId": 75,
    "hex": "01 05 01 04",
-   "why": "Flash löschen"
+   "why": "flash erase"
   },
   {
    "reportId": 75,
    "hex": "01 05 00",
-   "why": "Flash löschen"
+   "why": "flash erase"
   },
   {
    "reportId": 75,
    "hex": "01 ff 00",
-   "why": "Firmware"
+   "why": "firmware update entry"
   },
   {
    "reportId": 75,
    "hex": "01 17 00",
-   "why": "Flash-Reset"
+   "why": "flash reset"
   },
   {
    "reportId": 75,
    "hex": "01 04 00",
-   "why": "Offset-Save"
+   "why": "offset save"
   },
   {
    "reportId": 84,
@@ -92,7 +92,7 @@
   {
    "reportId": 3,
    "hex": "80 0c",
-   "why": "fremde Report-ID"
+   "why": "foreign report ID"
   },
   {
    "reportId": 75,
@@ -152,17 +152,17 @@
   {
    "reportId": 75,
    "hex": "01 0a 04 00 00 ff ff 01",
-   "why": "Commit mit Zusatzbyte"
+   "why": "commit with extra byte"
   },
   {
    "reportId": 75,
    "hex": "01 0a 04 09 00 ff ff",
-   "why": "enableAllPEQ mit Index"
+   "why": "enableAllPEQ with index"
   },
   {
    "reportId": 75,
    "hex": "01 09 18 00 01 00 00 6d fe b4 40 03 bf b1 83 44 8a dd 3b fd 40 4e 7c 4f 77 6d c3 e8 03 00 01 00 03 02 00 07 00",
-   "why": "devicePEQ-Längenbyte 0x18"
+   "why": "devicePEQ length byte 0x18"
   },
   {
    "reportId": 75,
@@ -182,32 +182,32 @@
   {
    "reportId": 75,
    "hex": "01 0f 01 03",
-   "why": "Index-Switch auf Werkspreset"
+   "why": "index switch to factory preset"
   },
   {
    "reportId": 75,
    "hex": "01 09 21 00 08 00 00 6d fe b4 40 03 bf b1 83 44 8a dd 3b fd 40 4e 7c 4f 77 6d c3 e8 03 00 01 00 03 02 00 07 00",
-   "why": "Bandindex 8"
+   "why": "band index 8"
   },
   {
    "reportId": 75,
    "hex": "01 09 21 00 01 00 00 6d fe b4 40 03 bf b1 83 44 8a dd 3b fd 40 4e 7c 4f 77 6d c3 e8 03 00 01 00 03 06 00 07 00",
-   "why": "Filtertyp 6"
+   "why": "filter type 6"
   },
   {
    "reportId": 75,
    "hex": "01 09 21 00 01 00 00 6d fe b4 40 03 bf b1 83 44 8a dd 3b fd 40 4e 7c 4f 77 6d c3 e8 03 00 01 00 03 02 00 03 00",
-   "why": "Bank 3"
+   "why": "bank 3"
   },
   {
    "reportId": 75,
    "hex": "01 09 21 00 01 00 00 6d fe b4 40 03 bf b1 83 44 8a dd 3b fd 40 4e 7c 4f 77 6d c3 e8 03 00 01 00 03 02 00 07 01",
-   "why": "Daten nach Bank"
+   "why": "data after bank"
   },
   {
    "reportId": 75,
    "hex": "01 09 21 00 01 00 00 6d fe b4 40 03 bf b1 83 44 8a dd 3b fd 40 4e 7c 4f 77 6d c3 0a 00 00 01 00 03 02 00 07 00",
-   "why": "Frequenz 10 Hz"
+   "why": "frequency 10 Hz"
   },
   {
    "reportId": 75,
@@ -217,7 +217,7 @@
   {
    "reportId": 75,
    "hex": "01 09 21 00 01 00 00 6d fe b4 40 03 bf b1 83 44 8a dd 3b fd 40 4e 7c 4f 77 6d c3 e8 03 00 01 00 03 04 00 07 00",
-   "why": "LP mit Gain"
+   "why": "LP with gain"
   },
   {
    "reportId": 75,
@@ -227,22 +227,22 @@
   {
    "reportId": 75,
    "hex": "80",
-   "why": "zu kurz"
+   "why": "too short"
   },
   {
    "reportId": 75,
    "hex": "80 0f 01",
-   "why": "Index-Read falsch"
+   "why": "wrong index read"
   },
   {
    "reportId": 75,
    "hex": "80 09 18 00 08 00",
-   "why": "Band-Read Index 8"
+   "why": "band read index 8"
   },
   {
    "reportId": 75,
    "hex": "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
-   "why": "64 Byte Payload"
+   "why": "64-byte payload"
   }
  ]
 }

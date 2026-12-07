@@ -21,3 +21,8 @@ release/
 !research/device-runs/*.log
 tools/emu/
 tools/emulator.log
+
+# local tooling
+.claude/
+.env
+.env.*

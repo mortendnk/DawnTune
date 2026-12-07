@@ -68,7 +68,7 @@ kotlin {
     }
 }
 
-// Gemeinsame Testvektoren (tests/vectors) für die Kotlin-Unit-Tests
+// Shared test vectors (tests/vectors) for the Kotlin unit tests
 android.testOptions.unitTests.all {
     systemProperty 'dawntune.vectors', rootProject.file('../tests/vectors').absolutePath
 }

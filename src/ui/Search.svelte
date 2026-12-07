@@ -1,7 +1,8 @@
 <script lang="ts">
-  /** Suchfeld: fokussiert beim Start, Tippen filtert, Enter = erstes/markiertes Modell wählen (→ Auto-Send). */
+  /** Search field: focused at start, typing filters, Enter = pick first/highlighted model (→ auto-send). */
   import { onMount } from 'svelte';
   import { app } from '../app/state.svelte';
+  import { t } from '../i18n/index.svelte';
   import { loadIndex, type ModelEntry } from '../db/db';
   import { FORM_LABEL, groupByForm, SearchIndex } from '../db/search';
 
@@ -17,16 +18,16 @@
   let pendingEnter = false;
 
   onMount(() => {
-    // Desktop: Suche sofort fokussiert. Touch: keine Bildschirmtastatur beim Start.
+    // Desktop: search focused immediately. Touch: no on-screen keyboard at start.
     if (!matchMedia('(pointer: coarse)').matches) inputEl?.focus();
     loadIndex()
       .then((m) => {
         models = m;
         index = new SearchIndex(m);
-        // Enter vor dem Laden der DB: jetzt ausführen
+        // Enter pressed before the DB loaded: run it now
         if (pendingEnter) queueMicrotask(() => { pendingEnter = false; choose(0); });
       })
-      .catch((e: Error) => (loadError = `Profil-DB nicht geladen: ${e.message}`));
+      .catch((e: Error) => (loadError = t('search.dbError', { msg: e.message })));
   });
 
   const custom = $derived(
@@ -36,7 +37,7 @@
   );
   const results = $derived(index && query.trim() ? index.search(query, 30) : []);
   const groups = $derived(groupByForm(results));
-  /** Flache Liste in Anzeigereihenfolge für Pfeiltasten/Enter. */
+  /** Flat list in display order for arrow keys/Enter. */
   const flat = $derived([...custom.map((c) => ({ kind: 'custom' as const, c })), ...groups.flatMap((g) => g.items.map((m) => ({ kind: 'db' as const, m })))]);
 
   $effect(() => { void query; void flat.length; active = 0; });
@@ -76,22 +77,22 @@
       bind:this={inputEl}
       bind:value={query}
       type="search"
-      placeholder={index ? 'Kopfhörer suchen …  (/)' : 'Lade Profile …'}
+      placeholder={index ? t('search.placeholder') : t('search.loading')}
       autocomplete="off"
       spellcheck="false"
       onkeydown={onKey}
       oninput={() => (open = true)}
       onfocus={() => (open = query.trim().length > 0)}
       onblur={() => setTimeout(() => (open = false), 150)}
-      aria-label="Kopfhörer suchen"
+      aria-label={t('search.aria')}
     />
-    {#if query}<button class="ghost clear" onclick={() => { query = ''; inputEl?.focus(); }} aria-label="Leeren">×</button>{/if}
+    {#if query}<button class="ghost clear" onclick={() => { query = ''; inputEl?.focus(); }} aria-label={t('search.clear')}>×</button>{/if}
   </div>
 
   {#if open && flat.length}
     <div class="results" role="listbox">
       {#if custom.length}
-        <div class="group">Eigene</div>
+        <div class="group">{t('search.own')}</div>
         {#each custom as c, k (c.id)}
           <button class="row" class:active={active === k} onmousedown={(e) => { e.preventDefault(); choose(k); }} role="option" aria-selected={active === k}>
             <span>{c.name}</span>
@@ -110,7 +111,7 @@
       {/each}
     </div>
   {:else if open && query.trim() && index}
-    <div class="results empty muted">Nichts gefunden</div>
+    <div class="results empty muted">{t('search.nothing')}</div>
   {/if}
 
   {#if loadError}<p class="err">{loadError}</p>{/if}

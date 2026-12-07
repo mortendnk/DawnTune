@@ -1,4 +1,4 @@
-/** TX/RX-Hexlog für das Debug-Panel. Framework-frei (subscribe-Muster, kompatibel mit Svelte-Stores). */
+/** TX/RX hex log for the debug panel. Framework-free (subscribe pattern, compatible with Svelte stores). */
 import { hex } from '../core/num';
 import { describeFrame } from './describe';
 
@@ -42,7 +42,7 @@ export const hexlog = {
     for (const s of subs) s(entries);
   },
   all(): readonly LogEntry[] { return entries; },
-  /** Textexport (Zeit ms, Richtung, Report-ID, Hex, Deutung). */
+  /** Text export (time ms, direction, report ID, hex, interpretation). */
   exportText(): string {
     const t0 = entries[0]?.t ?? 0;
     return entries
@@ -51,7 +51,7 @@ export const hexlog = {
   },
 };
 
-/** Null-Padding am Ende im Log weglassen (… zeigt an, dass gekürzt wurde). */
+/** Omit trailing zero padding in the log (… indicates that it was shortened). */
 function trim(h: string): string {
   const t = h.replace(/( 00)+$/, '');
   return t.length < h.length ? `${t} …` : t;

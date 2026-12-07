@@ -4,6 +4,7 @@
   import type { Band } from '../core/types';
   import { copyText, saveText } from '../app/export';
   import { app } from '../app/state.svelte';
+  import { t } from '../i18n/index.svelte';
 
   let entries = $state<readonly LogEntry[]>([]);
   let filter = $state<'all' | 'io' | 'msg'>('all');
@@ -23,17 +24,17 @@
   const t0 = $derived(entries[0]?.t ?? 0);
 
   async function copy() {
-    try { await copyText(hexlog.exportText()); } catch (e) { hexlog.warn(`Kopieren: ${(e as Error).message}`); }
+    try { await copyText(hexlog.exportText()); } catch (e) { hexlog.warn(`Copy: ${(e as Error).message}`); }
   }
   async function download() {
     try {
       await saveText(`dawntune-log-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`, hexlog.exportText());
     } catch (e) {
-      hexlog.warn(`Export abgebrochen: ${(e as Error).message}`);
+      hexlog.warn(`Export cancelled: ${(e as Error).message}`);
     }
   }
 
-  /** Nur im Mock-Modus: Beispielprofil schreiben, um die Sequenz im Log zu sehen. */
+  /** Mock mode only: write a sample profile to see the sequence in the log. */
   async function mockWrite() {
     const s = connection.session;
     if (!s || connection.kind !== 'mock') return;
@@ -44,14 +45,14 @@
     ];
     try {
       const r = await s.write(demo, -4);
-      mockResult = r.verified ? 'Mock-Write verifiziert ✓' : `Abweichung: ${r.problems.join('; ')}`;
+      mockResult = r.verified ? t('debug.mockVerified') : t('debug.mismatch', { problems: r.problems.join('; ') });
       connection.setSnapshot(r.after, 'write');
     } catch (e) {
       mockResult = (e as Error).message;
     }
   }
 
-  // ---- Gerätetest T5: wirkt ein einzelner Pre-Gain-Write ohne Flash-Save? -------------------------------------------
+  // ---- Diagnostics: does a single pre-gain write take effect without a flash save? (device test T5) ----------------
   let t5Original = $state<number | null>(null);
   let t5Log = $state<string[]>([]);
   let t5Busy = $state(false);
@@ -65,8 +66,8 @@
       const r = await s.writePreGainOnly(db);
       if (t5Original === null && r.beforeRaw !== null) t5Original = r.beforeRaw;
       const ok = r.afterRaw === r.sentRaw;
-      t5Log = [...t5Log, `${label}: vorher ${fmtDb(r.beforeRaw)} → gesendet ${fmtDb(r.sentRaw)} → gelesen ${fmtDb(r.afterRaw)} ${ok ? '✓' : '✗'}`];
-      await connection.readAll(); // Statusanzeige auf den neuen Gerätezustand bringen
+      t5Log = [...t5Log, t('debug.t5Line', { label, before: fmtDb(r.beforeRaw), sent: fmtDb(r.sentRaw), read: fmtDb(r.afterRaw), ok: ok ? '✓' : '✗' })];
+      await connection.readAll(); // bring the status display up to the new device state
     } catch (e) {
       t5Log = [...t5Log, `${label}: ${(e as Error).message}`];
     } finally {
@@ -86,16 +87,16 @@
 
 <section class="debug">
   <header>
-    <h2>Debug</h2>
+    <h2>{t('debug.title')}</h2>
     <div class="actions">
       {#if connection.status !== 'nohid'}
-        <button onclick={() => connection.pair()}>Gerät koppeln</button>
+        <button onclick={() => connection.pair()}>{t('debug.pair')}</button>
       {/if}
-      <button onclick={() => connection.useMock()}>Mock verwenden</button>
-      <button disabled={!connection.session || connection.busy} onclick={() => connection.readAll()}>Lesen</button>
-      <button disabled={!connection.session} onclick={() => connection.disconnect()}>Trennen</button>
+      <button onclick={() => connection.useMock()}>{t('debug.useMock')}</button>
+      <button disabled={!connection.session || connection.busy} onclick={() => connection.readAll()}>{t('debug.read')}</button>
+      <button disabled={!connection.session} onclick={() => connection.disconnect()}>{t('debug.disconnect')}</button>
       {#if connection.kind === 'mock'}
-        <button onclick={mockWrite}>Test-Write (nur Mock)</button>
+        <button onclick={mockWrite}>{t('debug.mockWrite')}</button>
       {/if}
     </div>
   </header>
@@ -107,7 +108,7 @@
     {/if}
     {#if connection.firmware}<span>FW {connection.firmware}</span>{/if}
     {#if connection.snapshot}
-      <span>EQ-Index {connection.snapshot.index} {connection.snapshot.writable ? '(Custom-PEQ)' : '(Werkspreset)'}</span>
+      <span>{t('debug.eqIndex', { index: connection.snapshot.index })} {connection.snapshot.writable ? t('debug.custom') : t('debug.factory')}</span>
       <span>Global {(connection.snapshot.globalGainRaw / 256).toFixed(1)} dB</span>
       <span>Pre-Gain {connection.snapshot.preGainRaw === null ? '?' : (connection.snapshot.preGainRaw / 256).toFixed(1) + ' dB'}</span>
     {/if}
@@ -117,17 +118,17 @@
 
   {#if connection.session}
     <details class="t5">
-      <summary>Gerätetest T5: Pre-Gain einzeln (ohne Flash-Speichern)</summary>
+      <summary>{t('debug.t5Title')}</summary>
       <ol>
-        <li>Musik in normaler Lautstärke abspielen, Custom-EQ an (LED orange).</li>
-        <li><b>−6 dB senden</b>: wird es sofort hörbar leiser?</li>
-        <li><b>Ursprung zurück</b>: wieder wie vorher?</li>
-        <li>Optional: nochmal −6 dB senden, Dongle ab- und anstecken, oben <b>Lesen</b>: Pre-Gain noch −6 dB oder zurückgesetzt? Danach Ursprung zurück.</li>
+        <li>{t('debug.t5Step1')}</li>
+        <li>{t('debug.t5Step2')}</li>
+        <li>{t('debug.t5Step3')}</li>
+        <li>{t('debug.t5Step4')}</li>
       </ol>
-      <p class="muted">Gesendet wird nur <code>01 23 02 lo hi</code> (kein <code>01 01 00</code>). Danach bitte das Log exportieren und mir mitteilen, was du gehört hast.</p>
+      <p class="muted">{t('debug.t5Note')}</p>
       <div class="actions">
-        <button disabled={t5Busy} onclick={() => t5Send(-6, '−6 dB')}>−6 dB senden</button>
-        <button disabled={t5Busy || t5Original === null} onclick={() => t5Send(t5Original! / 256, 'Ursprung')}>Ursprung zurück ({fmtDb(t5Original)})</button>
+        <button disabled={t5Busy} onclick={() => t5Send(-6, '−6 dB')}>{t('debug.t5Send')}</button>
+        <button disabled={t5Busy || t5Original === null} onclick={() => t5Send(t5Original! / 256, t('debug.t5Original'))}>{t('debug.t5Restore', { db: fmtDb(t5Original) })}</button>
       </div>
       {#each t5Log as line, i (i)}<div class="t5line">{line}</div>{/each}
     </details>
@@ -135,7 +136,7 @@
 
   {#if connection.snapshot}
     <table>
-      <thead><tr><th>#</th><th>Typ</th><th>Freq</th><th>Gain</th><th>Q</th><th>Q-Reg</th><th>Bank</th></tr></thead>
+      <thead><tr><th>#</th><th>{t('bands.type')}</th><th>Freq</th><th>Gain</th><th>Q</th><th>Q-Reg</th><th>Bank</th></tr></thead>
       <tbody>
         {#each connection.snapshot.bands as b, i (i)}
           <tr>
@@ -148,21 +149,21 @@
   {/if}
 
   <div class="logbar">
-    <label><input type="radio" bind:group={filter} value="all" /> alles</label>
+    <label><input type="radio" bind:group={filter} value="all" /> {t('debug.all')}</label>
     <label><input type="radio" bind:group={filter} value="io" /> TX/RX</label>
-    <label><input type="radio" bind:group={filter} value="msg" /> Meldungen</label>
-    <label><input type="checkbox" bind:checked={autoscroll} /> mitlaufen</label>
+    <label><input type="radio" bind:group={filter} value="msg" /> {t('debug.messages')}</label>
+    <label><input type="checkbox" bind:checked={autoscroll} /> {t('debug.follow')}</label>
     <span class="spacer"></span>
     {#if confirmClear}
-      <span class="err">Eigene Profile, Targets, Verlauf und Einstellungen löschen?</span>
-      <button onclick={clearData}>Ja, löschen</button>
-      <button onclick={() => (confirmClear = false)}>Abbrechen</button>
+      <span class="err">{t('debug.clearConfirm')}</span>
+      <button onclick={clearData}>{t('debug.yesDelete')}</button>
+      <button onclick={() => (confirmClear = false)}>{t('debug.cancel')}</button>
     {:else}
-      <button onclick={() => (confirmClear = true)} title="Löscht alle in dieser App gespeicherten Daten (nicht den EQ auf dem Gerät)">App-Daten löschen</button>
+      <button onclick={() => (confirmClear = true)} title={t('debug.clearDataTitle')}>{t('debug.clearData')}</button>
     {/if}
-    <button onclick={copy}>Kopieren</button>
-    <button onclick={download}>Exportieren</button>
-    <button onclick={() => hexlog.clear()}>Leeren</button>
+    <button onclick={copy}>{t('debug.copy')}</button>
+    <button onclick={download}>{t('debug.export')}</button>
+    <button onclick={() => hexlog.clear()}>{t('debug.clearLog')}</button>
   </div>
   <div class="log" bind:this={listEl}>
     {#each shown as e (e.id)}

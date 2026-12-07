@@ -5,12 +5,12 @@ const config: CapacitorConfig = {
   appName: 'DawnTune',
   webDir: 'dist',
   plugins: {
-    // Dunkle Systemleisten mit hellen Symbolen, Inhalt nicht unter den Leisten
+    // Dark system bars with light icons, content not under the bars
     SystemBars: { style: 'DARK', insetsHandling: 'css', initialViewportFitValueHint: 'cover' },
   },
   backgroundColor: '#0e0f11',
   android: {
-    // Profil-DB liegt als Asset im APK (offline)
+    // The profile DB ships as an asset in the APK (offline)
     allowMixedContent: false,
   },
 };

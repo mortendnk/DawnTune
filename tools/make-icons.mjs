@@ -1,12 +1,12 @@
-// Erzeugt die Icon-Quellen aus einem SVG-Motiv: public/icon.svg (Web), assets/*.png (Capacitor: Android-Icons/Splash).
-// Danach: npx pwa-assets-generator (PWA-PNGs) und npx capacitor-assets generate --android.
+// Generates the icon sources from an SVG motif: public/icon.svg (web), assets/*.png (Capacitor: Android icons/splash).
+// Afterwards: npx pwa-assets-generator (PWA PNGs) and npx capacitor-assets generate --android.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import sharp from 'sharp';
 
 const BG = '#0e0f11';
 const ACCENT = '#4fd1c5';
 
-// EQ-Kurve mit drei Bandpunkten; Koordinaten im 100er-Raster, zentriert in der Android-Safe-Zone (66 %).
+// EQ curve with three band points; coordinates on a 100-unit grid, centered in the Android safe zone (66 %).
 const motif = (scale = 1) => `
   <g transform="translate(50 50) scale(${scale}) translate(-50 -50)">
     <path d="M14 58 C26 58 28 34 39 34 S51 70 62 64 S76 42 86 42" fill="none" stroke="${ACCENT}" stroke-width="7" stroke-linecap="round"/>
@@ -27,4 +27,4 @@ await png(svg(motif(0.62), { bg: false }), 1024, 'assets/icon-foreground.png');
 await png(svg(''), 1024, 'assets/icon-background.png');
 await png(svg(motif(0.18)), 2732, 'assets/splash.png');
 await png(svg(motif(0.18)), 2732, 'assets/splash-dark.png');
-console.log('Icons erzeugt');
+console.log('Icons generated');

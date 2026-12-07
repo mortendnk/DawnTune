@@ -1,4 +1,4 @@
-/** Android-Transport über das Kotlin-Plugin `UsbHid` (android/app/src/main/java/.../usb/UsbHidPlugin.kt). */
+/** Android transport via the Kotlin plugin `UsbHid` (android/app/src/main/java/.../usb/UsbHidPlugin.kt). */
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { DAWN_PRO_2, isDawnPro2 } from '../core/device';
 import { fromHex, hex } from '../core/num';
@@ -48,9 +48,9 @@ export class AndroidUsbTransport implements HidTransport {
   private listeners = new Set<ReportListener>();
   private disconnectListeners = new Set<() => void>();
   private handles: PluginListenerHandle[] = [];
-  /** Sitzungsnummer des Plugins; `close` schließt nur diese, nie eine inzwischen neu geöffnete. */
+  /** Session number of the plugin; `close` closes only this one, never one that was opened in the meantime. */
   private session: number | undefined;
-  /** Nativ bereits geschlossen (Pause/Abziehen) – dann kein eigenes `close` mehr nötig. */
+  /** Already closed natively (pause/unplug) – then no `close` of our own is needed. */
   private nativeClosed = false;
 
   constructor(private readonly desc: UsbDeviceDesc) {
@@ -61,10 +61,10 @@ export class AndroidUsbTransport implements HidTransport {
     const opened = await UsbHid.open({ deviceName: this.desc.deviceName });
     this.session = opened.session;
     this.info = describeUsb(opened);
-    this.info.collections = [...opened.interfaces, `geöffnet: Interface ${opened.interface}, Output über ${opened.output}`];
+    this.info.collections = [...opened.interfaces, `opened: interface ${opened.interface}, output via ${opened.output}`];
     if (this.info.variant !== 'native') {
       await UsbHid.close({ session: this.session });
-      throw new Error(`Nicht unterstützte Variante "${opened.productName}"`);
+      throw new Error(`Unsupported variant "${opened.productName}"`);
     }
     this.handles.push(
       await UsbHid.addListener('report', (e) => {
@@ -77,7 +77,7 @@ export class AndroidUsbTransport implements HidTransport {
   }
 
   private nativeGone(session: number | undefined): void {
-    if (session !== undefined && session !== this.session) return; // betrifft eine andere Sitzung
+    if (session !== undefined && session !== this.session) return; // belongs to a different session
     this.nativeClosed = true;
     this.fireDisconnect();
   }
@@ -87,7 +87,7 @@ export class AndroidUsbTransport implements HidTransport {
   }
 
   async send(reportId: number, payload: Uint8Array): Promise<void> {
-    const padded = guardAndPad(reportId, payload); // erste Sicherung (TS); das Plugin prüft erneut (Kotlin)
+    const padded = guardAndPad(reportId, payload); // first safeguard (TS); the plugin checks again (Kotlin)
     await UsbHid.send({ reportId, data: hex(padded) });
   }
 

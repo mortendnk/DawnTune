@@ -5,7 +5,7 @@ import { fitCurve } from '../src/opt/optimizer';
 
 const grid = Array.from(logFreqs(128));
 
-/** RBJ-Q-Form-Shelf (wie EAPO/AutoEq) – Referenz für die Umrechnung. */
+/** RBJ Q-form shelf (as in EAPO/AutoEq) – reference for the conversion. */
 function qFormShelfDb(type: 'LS' | 'HS', fc: number, gain: number, q: number, f: number, fs = 48000): number {
   const A = 10 ** (gain / 40), w0 = (2 * Math.PI * fc) / fs, c = Math.cos(w0), al = Math.sin(w0) / (2 * q), k = 2 * Math.sqrt(A) * al;
   let b0, b1, b2, a0, a1, a2;
@@ -23,11 +23,11 @@ function qFormShelfDb(type: 'LS' | 'HS', fc: number, gain: number, q: number, f:
   return 10 * Math.log10((nr * nr + ni * ni) / (dr * dr + di * di));
 }
 
-describe('Shelf Q-Form → Slope', () => {
+describe('Shelf Q form → slope', () => {
   it('Q 0.7071 entspricht S 1', () => {
     expect(shelfQToSlope(Math.SQRT1_2, 6)).toBeCloseTo(1, 6);
   });
-  it('gleicher Betragsgang nach Umrechnung', async () => {
+  it('same magnitude response after conversion', async () => {
     const { responseDb } = await import('../src/core/dsp');
     const fg = new FreqGrid(Float64Array.from(grid));
     for (const [type, fc, gain, q] of [['LS', 105, 5.5, 0.7], ['HS', 10000, -3, 0.7], ['LS', 200, -6, 0.5]] as const) {
@@ -39,7 +39,7 @@ describe('Shelf Q-Form → Slope', () => {
 });
 
 describe('Kurven-Import', () => {
-  it('AutoEq-CSV mit Header', () => {
+  it('AutoEq CSV with header', () => {
     const csv = 'frequency,raw\n' + grid.map((f) => `${f.toFixed(2)},${(Math.log2(f / 1000) * -1 + 3).toFixed(2)}`).join('\n');
     const r = importText(csv, grid);
     expect(r.kind).toBe('curve');
@@ -47,7 +47,7 @@ describe('Kurven-Import', () => {
     expect(r.values[0]).toBeCloseTo(Math.log2(1000 / 20), 1);
     expect(r.values[64]!).toBeCloseTo(-Math.log2(grid[64]! / 1000), 1);
   });
-  it('REW-Export mit * Kommentaren und Phase-Spalte, Tab und Dezimalkomma', () => {
+  it('REW export with * comments and phase column, tab and decimal comma', () => {
     const rew = '* Measurement data\n* Freq(Hz)\tSPL(dB)\tPhase\n' + grid.map((f) => `${f.toFixed(3).replace('.', ',')}\t${(80).toFixed(1).replace('.', ',')}\t0`).join('\n');
     const t = parseTable(rew);
     expect(t.f.length).toBe(128);
@@ -59,12 +59,12 @@ describe('Kurven-Import', () => {
     const sq = grid.map((f) => `${f} ${f < 1000 ? 2 : 0}`).join('\n');
     expect(importText(sq, grid).kind).toBe('curve');
   });
-  it('GraphicEQ ist eine EQ-Kurve', () => {
+  it('GraphicEQ is an EQ curve', () => {
     const g = 'GraphicEQ: ' + grid.map((f) => `${Math.round(f)} ${f > 3000 ? -2 : 1}`).join('; ');
     expect(importText(g, grid).kind).toBe('eqcurve');
   });
   it('unbekanntes Format wirft', () => {
-    expect(() => importText('hallo welt', grid)).toThrow(/Kein bekanntes Format/);
+    expect(() => importText('hallo welt', grid)).toThrow(/Unknown format/);
   });
 });
 
@@ -87,12 +87,12 @@ Filter 10: ON HSC Fc 10000 Hz Gain -1.1 dB Q 0.70`;
     if (r.kind !== 'peq') return;
     expect(r.bands).toHaveLength(10);
     expect(r.preamp).toBe(-6.2);
-    expect(r.warnings.join()).toMatch(/10 Filter/);
+    expect(r.warnings.join()).toMatch(/10 filters/);
     expect(r.bands[0]!.type).toBe('LS');
     expect(r.bands[0]!.q).toBeCloseTo(shelfQToSlope(0.7, 5.5)!, 3);
   });
 
-  it('„auf 8 neu fitten“: Antwort der 10 Filter → 8-Filter-Fit < 1 s, kleiner Fehler', async () => {
+  it('"refit to 8": response of the 10 filters → 8-filter fit < 1 s, small error', async () => {
     const r = importText(autoeq, grid);
     if (r.kind !== 'peq') throw new Error();
     const { responseDb } = await import('../src/core/dsp');
@@ -103,7 +103,7 @@ Filter 10: ON HSC Fc 10000 Hz Gain -1.1 dB Q 0.70`;
     expect(fit.rms).toBeLessThan(1.2);
   });
 
-  it('EAPO mit OFF-Filtern und BW-Angabe', () => {
+  it('EAPO with OFF filters and BW value', () => {
     const r = importText('Filter 1: OFF PK Fc 100 Hz Gain 3 dB Q 1\nFilter 2: ON PK Fc 1000 Hz Gain -2 dB BW Oct 1', grid);
     expect(r.kind === 'peq' && r.bands.length === 1 && Math.abs(r.bands[0]!.q - 1.414) < 0.01).toBe(true);
   });
@@ -119,7 +119,7 @@ Filter 10: ON HSC Fc 10000 Hz Gain -1.1 dB Q 0.70`;
 });
 
 describe('EAPO-Export', () => {
-  it('Hin- und Rückweg ergibt dieselben Bänder (Shelf-Q exakt umgerechnet)', async () => {
+  it('round trip yields the same bands (shelf Q converted exactly)', async () => {
     const { toEapo, slopeToShelfQ } = await import('../src/io/import');
     const bands = [
       { type: 'LS' as const, freq: 105, gain: 4.5, q: 0.7 }, { type: 'HS' as const, freq: 10000, gain: -2, q: 0.7 },

@@ -1,18 +1,15 @@
 <script lang="ts">
   import { app } from '../app/state.svelte';
   import { connection } from '../device/connection.svelte';
+  import { i18n, LANGS, t } from '../i18n/index.svelte';
 
   const hid = connection.canPair;
-  const syncText = $derived(
-    {
-      offline: 'nicht verbunden',
-      synced: 'auf Gerät = angezeigt',
-      dirty: 'ungesendete Änderungen',
-      sending: 'sende …',
-      error: 'Fehler beim Senden',
-      blocked: 'Werkspreset aktiv – Senden gesperrt',
-    }[app.sync],
-  );
+  const syncText = $derived(t(`status.${app.sync}`));
+  /** Cycles through the languages; the choice is stored in the settings. */
+  function nextLang() {
+    const next = LANGS[(LANGS.indexOf(i18n.lang) + 1) % LANGS.length]!;
+    app.setSetting('lang', next);
+  }
 </script>
 
 <header class="bar">
@@ -27,43 +24,44 @@
       <span>{connection.kind === 'mock' ? 'Mock' : 'Dawn Pro 2'}</span>
       {#if connection.firmware}<span class="muted wide">FW {connection.firmware}</span>{/if}
       {#if connection.snapshot}
-        <span class="muted wide" title="Aktiver EQ-Index (7/9 = Custom-PEQ)">EQ {connection.snapshot.index}</span>
-        <span class="muted wide" title="Global Gain des Geräts (nur lesbar)">Global {(connection.snapshot.globalGainRaw / 256).toFixed(1)} dB</span>
+        <span class="muted wide" title={t('status.eqIndexTitle')}>EQ {connection.snapshot.index}</span>
+        <span class="muted wide" title={t('status.globalGainTitle')}>Global {(connection.snapshot.globalGainRaw / 256).toFixed(1)} dB</span>
       {/if}
       <span class="sync {app.sync}">{syncText}</span>
       {#if connection.error}<span class="err" title={connection.error}>{connection.error}</span>{/if}
       {#if connection.kind !== 'mock'}
-        <span class="chip eqhint wide" title="Ob der Custom-EQ aktiv ist, lässt sich per USB nicht lesen (getestet 14.11.2026). Nach jedem Einstecken ist er aus: beide Lautstärketasten 2 s halten, bis die LED orange leuchtet.">LED orange?</span>
+        <span class="chip eqhint wide" title={t('status.ledTitle')}>{t('status.ledChip')}</span>
       {/if}
     {:else if connection.status === 'connecting'}
-      <span class="muted">verbinde …</span>
+      <span class="muted">{t('status.connecting')}</span>
     {:else if connection.status === 'unsupported' || connection.status === 'error'}
       <span class="err" title={connection.error ?? ''}>{connection.error}</span>
     {:else if !hid}
-      <span class="muted">Kein WebHID – Chrome/Edge nötig</span>
+      <span class="muted">{t('status.noWebHid')}</span>
     {:else}
-      <span class="muted">kein Gerät</span>
+      <span class="muted">{t('status.noDevice')}</span>
     {/if}
   </div>
 
   <div class="actions">
     {#if hid && connection.status !== 'connected'}
-      <button class="primary" onclick={() => connection.pair()}>Gerät koppeln</button>
+      <button class="primary" onclick={() => connection.pair()}>{t('status.pair')}</button>
     {/if}
     {#if connection.status !== 'connected'}
-      <button onclick={() => connection.useMock()} title="Simuliertes Gerät">Mock</button>
+      <button onclick={() => connection.useMock()} title={t('status.mockTitle')}>{t('status.mock')}</button>
     {/if}
     {#if connection.status === 'connected' && (!app.settings.autoSend || app.sync === 'dirty' || app.sync === 'error')}
-      <button class="primary" onclick={() => app.send(true)} disabled={app.sync === 'sending' || app.sync === 'blocked'} title="Strg+S">Senden</button>
+      <button class="primary" onclick={() => app.send(true)} disabled={app.sync === 'sending' || app.sync === 'blocked'} title={t('status.sendTitle')}>{t('status.send')}</button>
     {/if}
-    <label class="toggle" title="Profilwechsel und Änderungen automatisch senden">
+    <label class="toggle" title={t('status.autoSendTitle')}>
       <input type="checkbox" checked={app.settings.autoSend} onchange={(e) => app.setSetting('autoSend', (e.currentTarget as HTMLInputElement).checked)} />
-      Auto-Send
+      {t('status.autoSend')}
     </label>
-    <button class="ghost icon" onclick={() => app.setSetting('theme', app.settings.theme === 'dark' ? 'light' : 'dark')} aria-label="Hell/Dunkel">
+    <button class="ghost lang" onclick={nextLang} title={t('lang.switch')} aria-label={t('lang.switch')}>{i18n.lang.toUpperCase()}</button>
+    <button class="ghost icon" onclick={() => app.setSetting('theme', app.settings.theme === 'dark' ? 'light' : 'dark')} aria-label={t('status.theme')} title={t('status.theme')}>
       {app.settings.theme === 'dark' ? '☀' : '☾'}
     </button>
-    <button class="ghost icon" class:on={app.settings.showDebug} onclick={() => app.setSetting('showDebug', !app.settings.showDebug)} aria-label="Debug-Panel">⌗</button>
+    <button class="ghost icon" class:on={app.settings.showDebug} onclick={() => app.setSetting('showDebug', !app.settings.showDebug)} aria-label={t('status.debug')} title={t('status.debug')}>⌗</button>
   </div>
 </header>
 {#if app.syncMessage}
@@ -88,6 +86,7 @@
   .actions { display: flex; align-items: center; gap: 8px; }
   .toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
   .icon { width: 34px; padding: 6px 0; }
+  .lang { padding: 6px 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--muted); }
   .icon.on { color: var(--accent); }
   @media (max-width: 600px) {
     .bar { padding: 8px 12px; gap: 10px; }

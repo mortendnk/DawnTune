@@ -1,4 +1,4 @@
-/** Promise-Schnittstelle zum Optimierer-Worker. Ältere, überholte Anfragen werden verworfen (latest wins). */
+/** Promise interface to the optimizer worker. Older, superseded requests are discarded (latest wins). */
 import type { FitOptions, FitResult } from './optimizer';
 import type { FitRequest } from './worker';
 
@@ -14,12 +14,12 @@ function get(): Worker {
       if (!p) return;
       pending.delete(e.data.id);
       if (e.data.ok && e.data.result) p.resolve(e.data.result);
-      else p.reject(new Error(e.data.error ?? 'Fit fehlgeschlagen'));
+      else p.reject(new Error(e.data.error ?? 'Fit failed'));
     };
-    // Worker nicht ladbar/abgestürzt: alle offenen Anfragen ablehnen und beim nächsten Mal neu starten
+    // Worker failed to load or crashed: reject all pending requests and restart on the next call
     worker.onerror = (ev) => {
       ev.preventDefault();
-      for (const p of pending.values()) p.reject(new Error(`Optimierer-Worker: ${ev.message || 'Fehler'}`));
+      for (const p of pending.values()) p.reject(new Error(`Optimizer worker: ${ev.message || 'error'}`));
       pending.clear();
       worker?.terminate();
       worker = null;

@@ -1,8 +1,8 @@
 /**
- * Gerätesitzung über einen beliebigen {@link HidTransport}. Portierung von Contour `MoondropSession.kt`:
- * - alle Operationen laufen serialisiert durch eine Queue (nie parallel),
- * - Request/Reply mit Timeout (1 s), Match `d[0]==0x80 && d[1]==CMD` (+ Bandindex),
- * - Write = Hub „Write Cfg“, nur auf EQ-Index 7/9, danach Read-back aller 8 Bänder und Vergleich.
+ * Device session over any {@link HidTransport}. Port of Contour `MoondropSession.kt`:
+ * - all operations run serialized through a queue (never in parallel),
+ * - request/reply with timeout (1 s), match `d[0]==0x80 && d[1]==CMD` (+ band index),
+ * - write = Hub "Write Cfg", only on EQ index 7/9, followed by a read-back of all 8 bands and a comparison.
  */
 import { requireSendable } from '../core/allowlist';
 import {
@@ -16,12 +16,12 @@ import { hexlog } from './log';
 
 export interface Snapshot {
   index: number;
-  /** true, wenn der Index eine Custom-PEQ-Bank ist (7 oder 9). */
+  /** true if the index is a custom PEQ bank (7 or 9). */
   writable: boolean;
   raw: RawBand[];
   bands: Band[];
   globalGainRaw: number;
-  /** null = 0x23 hat nicht (gültig) geantwortet. */
+  /** null = 0x23 did not reply (validly). */
   preGainRaw: number | null;
 }
 
@@ -56,7 +56,7 @@ export class DawnSession {
     this.sleep = opts.sleep ?? realSleep;
     this.unsub = transport.onReport((id, data) => {
       hexlog.rx(id, data);
-      if (id !== DAWN_PRO_2.reportId) return; // 0x03 Tasten, 0x54: ignorieren
+      if (id !== DAWN_PRO_2.reportId) return; // 0x03 buttons, 0x54: ignore
       const w = this.waiter;
       if (w && replyMatches(w.query, data)) {
         this.waiter = null;
@@ -67,7 +67,7 @@ export class DawnSession {
 
   dispose(): void { this.unsub(); }
 
-  /** Führt `fn` exklusiv aus (Command-Queue). */
+  /** Runs `fn` exclusively (command queue). */
   private run<T>(fn: () => Promise<T>): Promise<T> {
     const next = this.queue.then(fn, fn);
     this.queue = next.catch(() => undefined);
@@ -76,21 +76,21 @@ export class DawnSession {
 
   private async send(payload: Uint8Array): Promise<void> {
     try {
-      requireSendable(DAWN_PRO_2.reportId, payload); // erste Sicherung; der Transport prüft erneut
+      requireSendable(DAWN_PRO_2.reportId, payload); // first safeguard; the transport checks again
       await this.transport.send(DAWN_PRO_2.reportId, payload);
       hexlog.tx(DAWN_PRO_2.reportId, payload);
     } catch (e) {
-      hexlog.error(`Senden abgelehnt/fehlgeschlagen: ${(e as Error).message}`);
+      hexlog.error(`Send rejected/failed: ${(e as Error).message}`);
       throw e;
     }
   }
 
   private async request(query: Uint8Array): Promise<Uint8Array> {
-    if (this.waiter) throw new Error('Interner Fehler: parallele Anfrage');
+    if (this.waiter) throw new Error('Internal error: parallel request');
     const reply = new Promise<Uint8Array>((resolve, reject) => {
       const timer = setTimeout(() => {
         if (this.waiter?.query === query) this.waiter = null;
-        reject(new TimeoutError(`Keine Antwort auf ${query[0]?.toString(16)} ${query[1]?.toString(16)} nach ${this.timeoutMs} ms`));
+        reject(new TimeoutError(`No reply to ${query[0]?.toString(16)} ${query[1]?.toString(16)} after ${this.timeoutMs} ms`));
       }, this.timeoutMs);
       this.waiter = { query, resolve: (d) => { clearTimeout(timer); resolve(d); } };
     });
@@ -104,13 +104,13 @@ export class DawnSession {
     return reply;
   }
 
-  /** Ein Request mit einem Wiederholungsversuch bei Timeout. */
+  /** One request with a single retry on timeout. */
   private async requestRetry(query: Uint8Array): Promise<Uint8Array> {
     try {
       return await this.request(query);
     } catch (e) {
       if (!(e instanceof TimeoutError)) throw e;
-      hexlog.warn(`${e.message} – wiederhole einmal`);
+      hexlog.warn(`${e.message} – retrying once`);
       return this.request(query);
     }
   }
@@ -121,13 +121,13 @@ export class DawnSession {
     for (let i = 0; i < DAWN_PRO_2.bandCount; i++) raw.push(parseBand(await this.requestRetry(bandQuery(i)), i, index));
     const globalGainRaw = parseGainRaw(await this.requestRetry(globalGainQuery()), CMD.GLOBAL_GAIN);
     const after = parseIndex(await this.requestRetry(indexQuery()));
-    if (after !== index) throw new Error(`EQ-Index hat sich während des Lesens geändert (${index} → ${after})`);
+    if (after !== index) throw new Error(`EQ index changed while reading (${index} → ${after})`);
     let preGainRawValue: number | null = null;
     if (withPreGain) {
       try {
         preGainRawValue = parseGainRaw(await this.request(preGainQuery()), CMD.PRE_GAIN);
       } catch (e) {
-        hexlog.warn(`Pre-Gain (0x23) nicht lesbar: ${(e as Error).message}`);
+        hexlog.warn(`Pre-gain (0x23) not readable: ${(e as Error).message}`);
       }
     }
     return {
@@ -135,12 +135,12 @@ export class DawnSession {
     };
   }
 
-  /** Index, 8 Bänder, Global Gain, Index (+ Pre-Gain best effort). Nur Reads. */
+  /** Index, 8 bands, global gain, index (+ pre-gain best effort). Reads only. */
   read(withPreGain = true): Promise<Snapshot> {
     return this.run(() => this.readUnlocked(withPreGain));
   }
 
-  /** Firmware `80 0C` (nur lesen). */
+  /** Firmware `80 0C` (read only). */
   readFirmware(): Promise<Firmware> {
     return this.run(async () => {
       this.firmware = parseVersion(await this.requestRetry(versionQuery()));
@@ -149,8 +149,8 @@ export class DawnSession {
   }
 
   /**
-   * Schreibt 8 Bänder (+ Pre-Gain) als Hub-Sequenz und liest zurück. Wirft vor dem ersten Frame, wenn die Bänder
-   * Grenzen verletzen oder das Gerät nicht auf EQ-Index 7/9 steht.
+   * Writes 8 bands (+ pre-gain) as the Hub sequence and reads back. Throws before the first frame if the bands
+   * violate limits or the device is not on EQ index 7/9.
    */
   write(bands: readonly Band[], preampDb: number | null): Promise<WriteResult> {
     const plan = planFor(bands, preampDb);
@@ -159,8 +159,8 @@ export class DawnSession {
   }
 
   /**
-   * Gerätetest T5 (TASK.md §8.3): NUR `01 23 02 lo hi`, kein Commit, kein `01 01 00`. Liest Pre-Gain davor und danach.
-   * Klärt, ob der Pre-Gain sofort wirkt und ob er ohne Flash-Save einen Replug überlebt. Nur auf EQ-Index 7/9.
+   * Device test T5 (docs/TASK.md §8.3): ONLY `01 23 02 lo hi`, no commit, no `01 01 00`. Reads pre-gain before and after.
+   * Clarifies whether the pre-gain takes effect immediately and whether it survives a replug without a flash save. Only on EQ index 7/9.
    */
   writePreGainOnly(db: number): Promise<{ beforeRaw: number | null; afterRaw: number | null; sentRaw: number; index: number }> {
     return this.run(async () => {
@@ -169,36 +169,36 @@ export class DawnSession {
       requireSendable(DAWN_PRO_2.reportId, frame);
       const index = parseIndex(await this.requestRetry(indexQuery()));
       if (!DAWN_PRO_2.writableIndexes.includes(index)) {
-        throw new NotWritableError(`Gerät steht auf EQ-Index ${index} (Werkspreset). Nichts gesendet.`);
+        throw new NotWritableError(`Device is on EQ index ${index} (factory preset). Nothing sent.`);
       }
       const readPre = async () => {
         try { return parseGainRaw(await this.request(preGainQuery()), CMD.PRE_GAIN); } catch (e) {
-          hexlog.warn(`Pre-Gain nicht lesbar: ${(e as Error).message}`);
+          hexlog.warn(`Pre-gain not readable: ${(e as Error).message}`);
           return null;
         }
       };
       const beforeRaw = await readPre();
-      hexlog.info(`T5: Pre-Gain ${db} dB einzeln senden (ohne 01 01 00), vorher ${beforeRaw === null ? '?' : beforeRaw / 256} dB`);
+      hexlog.info(`T5: sending pre-gain ${db} dB on its own (without 01 01 00), before: ${beforeRaw === null ? '?' : beforeRaw / 256} dB`);
       await this.send(frame);
       await this.sleep(PACING.gain);
       const afterRaw = await readPre();
-      hexlog.info(`T5: Pre-Gain nach dem Senden ${afterRaw === null ? '?' : afterRaw / 256} dB (erwartet ${sentRaw / 256} dB)`);
+      hexlog.info(`T5: pre-gain after sending ${afterRaw === null ? '?' : afterRaw / 256} dB (expected ${sentRaw / 256} dB)`);
       return { beforeRaw, afterRaw, sentRaw, index };
     });
   }
 
-  /** Wie {@link write}, aber mit fertigen Bandframes (z. B. Byte-genaues Zurückschreiben eines Backups). */
+  /** Like {@link write}, but with finished band frames (e.g. byte-exact restore of a backup). */
   writeBands(bands: readonly BandWrite[], preampDb: number | null): Promise<WriteResult> {
     return this.run(async () => {
-      // Preflight vor jedem I/O
+      // Preflight before any I/O
       writeSteps(bands, preampDb, 0).forEach((s) => requireSendable(DAWN_PRO_2.reportId, s.payload));
       const before = await this.readUnlocked(preampDb !== null);
       if (!before.writable) {
-        throw new NotWritableError(`Gerät steht auf EQ-Index ${before.index} (Werkspreset). Nichts gesendet – nur auf Custom-PEQ (7/9) wird geschrieben.`);
+        throw new NotWritableError(`Device is on EQ index ${before.index} (factory preset). Nothing sent – writes only go to custom PEQ (7/9).`);
       }
       const steps = writeSteps(bands, preampDb, before.globalGainRaw);
       steps.forEach((s) => requireSendable(DAWN_PRO_2.reportId, s.payload));
-      hexlog.info(`Write: ${steps.length} Frames, EQ-Index ${before.index}`);
+      hexlog.info(`Write: ${steps.length} frames, EQ index ${before.index}`);
       for (const s of steps) {
         await this.send(s.payload);
         await this.sleep(s.delayAfterMs);
@@ -207,12 +207,12 @@ export class DawnSession {
       const problems = compareReadback(bands, after.index, after.raw);
       if (preampDb !== null) {
         const want = preGainRaw(preampDb);
-        if (after.preGainRaw === null) hexlog.warn('Pre-Gain nicht bestätigt (0x23 ohne gültige Antwort)');
-        else if (after.preGainRaw !== want) problems.push(`Pre-Gain ${want} → ${after.preGainRaw} (Q8.8)`);
+        if (after.preGainRaw === null) hexlog.warn('Pre-gain not confirmed (0x23 without a valid reply)');
+        else if (after.preGainRaw !== want) problems.push(`Pre-gain ${want} → ${after.preGainRaw} (Q8.8)`);
       }
-      if (problems.length) problems.push(`EQ-Index ${before.index} → ${after.index}`);
+      if (problems.length) problems.push(`EQ index ${before.index} → ${after.index}`);
       const verified = problems.length === 0;
-      (verified ? hexlog.info : hexlog.error)(verified ? 'Read-back identisch ✓' : `Read-back abweichend: ${problems.join('; ')}`);
+      (verified ? hexlog.info : hexlog.error)(verified ? 'Read-back identical ✓' : `Read-back differs: ${problems.join('; ')}`);
       return { verified, problems, before, after, sent: steps.length };
     });
   }

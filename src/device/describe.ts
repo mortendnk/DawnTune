@@ -1,4 +1,4 @@
-/** Klartext-Deutung eines Frames für den Hexlog. Nur Anzeige, keine Logik. */
+/** Plain-text interpretation of a frame for the hex log. Display only, no logic. */
 import { s16le, u16le } from '../core/num';
 import { FILTER_NAMES, type FilterCode } from '../core/types';
 
@@ -7,13 +7,13 @@ const NAMES: Record<number, string> = {
 };
 
 export function describeFrame(dir: 'tx' | 'rx', p: Uint8Array, reportId = 0x4b): string {
-  if (reportId === 0x03) return 'Tasten-Report (ignoriert)';
+  if (reportId === 0x03) return 'Button report (ignored)';
   if (reportId !== 0x4b) return `Report 0x${reportId.toString(16)}`;
   const op = p[0], cmd = p[1] ?? -1;
   const name = NAMES[cmd] ?? `CMD 0x${cmd.toString(16)}`;
-  const rw = op === 0x80 ? (dir === 'tx' ? 'Read' : 'Antwort') : op === 0x01 ? 'Write' : `OP 0x${op?.toString(16)}`;
+  const rw = op === 0x80 ? (dir === 'tx' ? 'Read' : 'Reply') : op === 0x01 ? 'Write' : `OP 0x${op?.toString(16)}`;
   if (cmd === 0x09 && p.length >= 36 && (dir === 'rx' || op === 0x01)) {
-    const t = FILTER_NAMES[p[33] as FilterCode] ?? `Typ ${p[33]}`;
+    const t = FILTER_NAMES[p[33] as FilterCode] ?? `type ${p[33]}`;
     return `${rw} ${name} ${(p[4] ?? 0) + 1}: ${t} ${u16le(p, 27)} Hz ${(s16le(p, 31) / 256).toFixed(2)} dB Qreg ${(s16le(p, 29) / 256).toFixed(3)} Bank ${p[35]}`;
   }
   if (cmd === 0x09) return `${rw} ${name} ${(p[4] ?? 0) + 1}`;

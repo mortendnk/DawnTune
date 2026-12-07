@@ -1,5 +1,9 @@
 # Task: DawnTune, lokaler EQ-Controller für den Moondrop Dawn Pro 2
 
+> **Note (English):** This is the original project specification (in German) that DawnTune was built from.
+> It describes the goals, the Dawn Pro 2 protocol as known from Contour/devicePEQ, safety rules and the test plan.
+> For usage see the [README](../README.md).
+
 Eigenständig umsetzen. Ziel: alle Funktionen, die MOONDROP Hub (https://hub.moondroplab.tech/) für den Dawn Pro 2 bietet, ohne Account, ohne Cloud, mit minimalem Klickaufwand. Dazu eine eingebaute Profil-Datenbank (AutoEq) und Import eigener Target-Kurven.
 
 Nutzer: Windows 11 mit Chrome/Edge sowie Android-Handy, technisch fit, will so wenig klicken wie möglich. Zwei Ziele aus einer Codebasis: Web-App (Desktop) und Android-App.

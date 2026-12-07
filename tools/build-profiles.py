@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """
-DawnTune Profil-Pipeline: alle AutoEq-Messungen → 8 Filter (LS 105 Hz + HS 10 kHz + 6 PK) für den Dawn Pro 2.
+DawnTune profile pipeline: all AutoEq measurements → 8 filters (LS 105 Hz + HS 10 kHz + 6 PK) for the Dawn Pro 2.
 
-Aufruf (aus dem Projektordner):
+Usage (from the project folder):
     tools/.venv/Scripts/python tools/build-profiles.py [--limit N] [--only TEXT] [--jobs N]
 
-Quellen: ref/AutoEq (MIT) – measurements/, targets/, autoeq/ (Code), dbtools/ (Quelle→Target-Zuordnung, Herstellerliste),
-results/crinacle/**/GraphicEQ.txt (crinacle-Rohmessungen sind nicht im Repo, nur die fertige EQ-Kurve).
+Sources: ref/AutoEq (MIT) – measurements/, targets/, autoeq/ (code), dbtools/ (source→target mapping, manufacturer list),
+results/crinacle/**/GraphicEQ.txt (crinacle raw measurements are not in the repo, only the finished EQ curve).
 
-Unterschiede zu AutoEq:
-- Shelves in der RBJ-Slope-Form (S = Q), wie der Dawn sie spielt (Contour-Messung), statt AutoEqs Q-Form.
-- Fit bei 48 kHz (das Gerät spielt die Register bei der Stream-Rate).
-- 6 statt 8 PK, Gain ±12 dB, PK-Q 0.1..6.
-- Preamp = −max(Summenkurve), auf 0.1 dB nach unten gerundet.
+Differences from AutoEq:
+- Shelves in RBJ slope form (S = Q), as the Dawn plays them (contour measurement), instead of AutoEq's Q-form.
+- Fit at 48 kHz (the device plays the registers at the stream rate).
+- 6 PK instead of 8, gain ±12 dB, PK Q 0.1..6.
+- Preamp = −max(summed curve), rounded down to 0.1 dB.
 
-Ausgabe: public/db/index.json, public/db/p/<id>.json, public/db/targets/*.json, public/db/meta.json
+Output: public/db/index.json, public/db/p/<id>.json, public/db/targets/*.json, public/db/meta.json
 """
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ SOURCE_PRIORITY = {'oratory1990': 0, 'crinacle': 1, 'Rtings': 2, 'Innerfidelity'
 
 
 
-# ---- Q30-Machbarkeit wie das Gerät (src/core/dsp.ts q30Violation, 96 kHz) ------------------------------------------
+# ---- Q30 feasibility as on the device (src/core/dsp.ts q30Violation, 96 kHz) ---------------------------------------
 
 def q30_ok(t: str, fc: float, gain: float, q: float, fs: float = 96000.0) -> bool:
     a = math.sqrt(10 ** (gain / 20))
@@ -86,7 +86,7 @@ def max_feasible_gain(t: str, fc: float, q: float, hi: float = 12.0) -> float:
     return g
 
 
-# High Shelf 10 kHz S 0.7: über +6.0 dB läuft b0/b1 aus dem signed-Q30-Bereich (±2) → Gerät lehnt ab.
+# High shelf 10 kHz S 0.7: above +6.0 dB b0/b1 leave the signed-Q30 range (±2) → device rejects it.
 HS_MAX_GAIN = max_feasible_gain('HS', 10000.0, 0.7)
 
 PEQ_CONFIG = {
@@ -98,7 +98,7 @@ PEQ_CONFIG = {
 }
 
 
-# ---- Shelf-Modell des Geräts: RBJ-Slope-Form ----------------------------------------------------------------------
+# ---- Device shelf model: RBJ slope form ---------------------------------------------------------------------------
 
 def _slope_alpha(self):
     a = 10 ** (self.gain / 40)
@@ -135,7 +135,7 @@ aeq_peq.LowShelf.biquad_coefficients = _low_shelf
 aeq_peq.HighShelf.biquad_coefficients = _high_shelf
 
 
-# ---- eigene Antwortberechnung (identisch zu src/core/dsp.ts) -------------------------------------------------------
+# ---- own response calculation (identical to src/core/dsp.ts) ------------------------------------------------------
 
 def band_db(t: str, fc: float, gain: float, q: float, f: np.ndarray, fs: float = FS) -> np.ndarray:
     a = math.sqrt(10 ** (gain / 20))
@@ -169,7 +169,7 @@ def response_db(filters: list[dict], f: np.ndarray) -> np.ndarray:
     return out
 
 
-# ---- Target-Zuordnung (aus AutoEq dbtools/create_webapp_data.py) ---------------------------------------------------
+# ---- Target mapping (from AutoEq dbtools/create_webapp_data.py) ----------------------------------------------------
 
 def load_target_mapping() -> list[tuple[str, str, str | None, str]]:
     src = (AUTOEQ / 'dbtools' / 'create_webapp_data.py').read_text(encoding='utf-8')
@@ -180,7 +180,7 @@ def load_target_mapping() -> list[tuple[str, str, str | None, str]]:
             return pathlib.Path(*a)
 
     ns: dict = {'TARGETS_PATH': _P()}
-    exec('\n'.join(line[4:] for line in code.splitlines()), ns)  # nur Literal-Daten
+    exec('\n'.join(line[4:] for line in code.splitlines()), ns)  # literal data only
     out = []
     for t in ns['targets']:
         for r in t.get('recommended', []):
@@ -192,7 +192,7 @@ TARGET_MAP = load_target_mapping()
 
 
 def choose_target(source: str, form: str, rig: str | None) -> tuple[str, str]:
-    """(Targetname, Herkunft der Wahl)"""
+    """(target name, origin of the choice)"""
     for s, f, r, t in TARGET_MAP:
         if s == source and f == form and r == rig:
             return t, 'autoeq'
@@ -201,13 +201,13 @@ def choose_target(source: str, form: str, rig: str | None) -> tuple[str, str]:
             return t, 'autoeq-rigless'
     if rig and '5128' in rig:
         return ('JM-1 with Harman treble filter' if form != 'over-ear' else 'LMG 5128 0.6 without bass'), 'fallback-5128'
-    for s, f, r, t in TARGET_MAP:  # gleiche Quelle, Ohrhörer wie In-Ear
+    for s, f, r, t in TARGET_MAP:  # same source, earbuds treated like in-ear
         if s == source and form == 'earbud' and f == 'in-ear' and r == rig:
             return t, 'fallback-earbud'
     return ('Harman over-ear 2018 without bass' if form == 'over-ear' else 'AutoEq in-ear'), 'fallback-form'
 
 
-# ---- Namen ---------------------------------------------------------------------------------------------------------
+# ---- Names ---------------------------------------------------------------------------------------------------------
 
 class Manufacturers:
     def __init__(self):
@@ -256,7 +256,7 @@ def group_key(p: dict) -> str:
     return f"{norm(p['manufacturer'])}|{norm(p['model'])}|{norm(p['variant'])}"
 
 
-# ---- Einlesen ------------------------------------------------------------------------------------------------------
+# ---- Collecting inputs ---------------------------------------------------------------------------------------------
 
 def collect() -> list[dict]:
     items = []
@@ -273,7 +273,7 @@ def collect() -> list[dict]:
             items.append({'kind': 'measurement', 'path': str(csv), 'source': source, 'form': form, 'rig': rig, 'name': csv.stem})
     cri = AUTOEQ / 'results' / 'crinacle'
     for geq in sorted(cri.rglob('* GraphicEQ.txt')):
-        rigform = geq.parent.parent.name  # z. B. "711 in-ear"
+        rigform = geq.parent.parent.name  # e.g. "711 in-ear"
         m = re.match(r'^(.*) (in-ear|over-ear|earbud)$', rigform)
         if not m:
             continue
@@ -320,7 +320,7 @@ def round_filters(peq) -> list[dict]:
             'q': round(float(flt.q), 2),
             'gain': round(float(flt.gain), 1),
         })
-    # Reihenfolge: LS, HS, PK nach Frequenz
+    # order: LS, HS, then PK by frequency
     shelves = [x for x in out if x['type'] != 'PK']
     peaks = sorted((x for x in out if x['type'] == 'PK'), key=lambda x: x['fc'])
     return shelves + peaks
@@ -340,18 +340,18 @@ def fit(item: dict) -> dict:
         eq = FrequencyResponse(name=item['name'], frequency=f, raw=g)
         eq.interpolate()
         band = (eq.frequency >= 200) & (eq.frequency <= 5000)
-        g_shift = eq.raw - np.mean(eq.raw[band])  # GraphicEQ ist normalisiert; Mittelwert 200 Hz–5 kHz = 0
+        g_shift = eq.raw - np.mean(eq.raw[band])  # GraphicEQ is normalized; mean over 200 Hz–5 kHz = 0
         fr = FrequencyResponse(name=item['name'], frequency=eq.frequency, raw=np.zeros_like(eq.frequency))
         fr.compensate(target, bass_boost_gain=bass, fs=FS)
         fr.equalization = g_shift
-        # Messung näherungsweise: Target (mit Bass-Boost) − EQ
+        # Approximate measurement: target (with bass boost) − EQ
         measured = np.interp(np.log(GRID), np.log(fr.frequency), fr.target - g_shift)
         measured -= np.interp(math.log(1000), np.log(GRID), measured)
         approx = True
     peqs = fr.optimize_parametric_eq(PEQ_CONFIG, FS)
     filters = round_filters(peqs[0])
     clamped = 0
-    for flt in filters:  # Absicherung: jeden Filter mit der Geräte-Mathematik prüfen, notfalls Gain absenken
+    for flt in filters:  # Safeguard: check every filter with the device math, lower the gain if necessary
         while not q30_ok(flt['type'], flt['fc'], flt['gain'], flt['q']) and abs(flt['gain']) > 0:
             flt['gain'] = round(flt['gain'] - math.copysign(0.1, flt['gain']), 1)
             clamped += 1
@@ -388,8 +388,8 @@ def write_targets() -> list[dict]:
     for csv in sorted((AUTOEQ / 'targets').glob('*.csv')):
         try:
             fr = FrequencyResponse.read_csv(str(csv))
-        except Exception as e:  # noqa: BLE001 – z. B. 'All Harman Targets.csv' ist eine Sammeltabelle
-            print(f'  Target übersprungen: {csv.name} ({e})', flush=True)
+        except Exception as e:  # noqa: BLE001 – e.g. 'All Harman Targets.csv' is a collection table
+            print(f'  Target skipped: {csv.name} ({e})', flush=True)
             continue
         fr.interpolate()
         y = np.interp(np.log(GRID), np.log(fr.frequency), fr.raw)
@@ -417,11 +417,11 @@ def main() -> None:
         items = [i for i in items if args.only.lower() in i['name'].lower()]
     if args.limit:
         items = items[:args.limit]
-    print(f'{len(items)} Messungen, {args.jobs} Prozesse', flush=True)
+    print(f'{len(items)} measurements, {args.jobs} processes', flush=True)
 
     (OUT / 'p').mkdir(parents=True, exist_ok=True)
     targets = write_targets()
-    print(f'{len(targets)} Targets geschrieben', flush=True)
+    print(f'{len(targets)} targets written', flush=True)
 
     results = []
     errors = []
@@ -434,7 +434,7 @@ def main() -> None:
             if n % 250 == 0 or n == len(items):
                 print(f'  {n}/{len(items)}  ({time.time() - t0:.0f} s)', flush=True)
 
-    # Gruppieren, Priorität, Ausgabe
+    # Group, prioritize, write output
     groups: dict[str, list] = {}
     for item, res in results:
         p = parse_name(item['name'])
@@ -465,13 +465,13 @@ def main() -> None:
     errs = [r[1]['err'] for r in results]
     meta = {
         'generated': time.strftime('%Y-%m-%d'), 'autoeqCommit': git_head(), 'grid': [round(float(f), 3) for f in GRID], 'fs': FS,
-        'config': f'LS 105 Hz S 0.7 + HS 10 kHz S 0.7 (Slope-Form, max +{HS_MAX_GAIN} dB wegen Q30) + 6 PK, Gain ±12 dB, PK-Q 0.1..6',
+        'config': f'LS 105 Hz S 0.7 + HS 10 kHz S 0.7 (Slope-Form, max +{HS_MAX_GAIN} dB due to Q30) + 6 PK, Gain ±12 dB, PK-Q 0.1..6',
         'stats': {**stats, 'errMedian': round(float(np.median(errs)), 3) if errs else None, 'errP95': round(float(np.percentile(errs, 95)), 3) if errs else None},
     }
     (OUT / 'meta.json').write_text(json.dumps(meta, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='\n')
     (ROOT / 'tools' / 'build-errors.json').write_text(json.dumps(errors, ensure_ascii=False, indent=1), encoding='utf-8')
     print(json.dumps(meta['stats'], ensure_ascii=False))
-    print(f'fertig in {time.time() - t0:.0f} s')
+    print(f'done in {time.time() - t0:.0f} s')
 
 
 def git_head() -> str:
@@ -482,7 +482,7 @@ def git_head() -> str:
             return (AUTOEQ / '.git' / ref[5:]).read_text().strip()
         return ref
     except OSError:
-        return 'unbekannt'
+        return 'unknown'
 
 
 if __name__ == '__main__':

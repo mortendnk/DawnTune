@@ -9,13 +9,13 @@ export default defineConfig({
     svelte(),
     VitePWA({
       registerType: 'autoUpdate',
-      // Registrierung manuell in main.ts – nicht in der Android-App (Capacitor)
+      // Registered manually in main.ts, not in the Android app (Capacitor)
       injectRegister: false,
       includeAssets: ['icon.svg', 'favicon.ico', 'apple-touch-icon-180x180.png'],
       manifest: {
         name: 'DawnTune',
         short_name: 'DawnTune',
-        description: 'EQ-Controller für den Moondrop Dawn Pro 2',
+        description: 'EQ controller for the Moondrop Dawn Pro 2',
         theme_color: '#0e0f11',
         background_color: '#0e0f11',
         display: 'standalone',
@@ -29,9 +29,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Profil-DB wird zur Laufzeit gecacht, nicht precached (tausende Dateien).
-        // Index, Meta und Targets der Profil-DB (~0,7 MB) vorab, damit die PWA auch beim ersten Offline-Start sucht
-        // und fittet; die ~8850 Einzelprofile werden beim ersten Abruf zur Laufzeit gecacht.
+        // The profile DB is cached at runtime, not precached (thousands of files).
+        // Index, meta and targets of the profile DB (~0.7 MB) are precached so the PWA can search
+        // and fit even on the first offline start; the ~8850 individual profiles are cached at runtime on first request.
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}', 'db/index.json', 'db/meta.json', 'db/targets/*.json'],
         globIgnores: ['db/p/**'],
         runtimeCaching: [

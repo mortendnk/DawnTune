@@ -1,4 +1,4 @@
-/** WebHID-Transport (Chrome/Edge, Secure Context). */
+/** WebHID transport (Chrome/Edge, secure context). */
 import { DAWN_PRO_2, isDawnPro2 } from '../core/device';
 import { guardAndPad } from './guard';
 import type { DeviceInfo, HidTransport, ReportListener } from './types';
@@ -18,7 +18,7 @@ function reportList(reports: readonly HIDReportInfo[] | undefined): string {
     .join(', ');
 }
 
-/** Beschreibt alle Collections eines HIDDevice (Abschnitt 0: productName, productId, collections). */
+/** Describes all collections of a HIDDevice (section 0: productName, productId, collections). */
 export function describeDevice(d: HIDDevice): DeviceInfo {
   const collections = (d.collections ?? []).map((c) =>
     `UsagePage 0x${hex4(c.usagePage ?? 0)} Usage 0x${hex4(c.usage ?? 0)} | In: ${reportList(c.inputReports) || '–'} | Out: ${reportList(c.outputReports) || '–'} | Feature: ${reportList(c.featureReports) || '–'}`,
@@ -31,21 +31,21 @@ export function describeDevice(d: HIDDevice): DeviceInfo {
   return { vendorId: d.vendorId, productId: d.productId, productName: d.productName, collections, variant };
 }
 
-/** Hat dieses HIDDevice (bei mehreren Top-Level-Collections liefert Windows mehrere) den Output-Report 0x4B? */
+/** Does this HIDDevice (Windows exposes several for multiple top-level collections) have the output report 0x4B? */
 export function hasPeqReport(d: HIDDevice): boolean {
   return (d.collections ?? []).some((c) => (c.outputReports ?? []).some((r) => r.reportId === DAWN_PRO_2.reportId));
 }
 
 const FILTERS: HIDDeviceFilter[] = [{ vendorId: DAWN_PRO_2.vendorId }];
 
-/** Bereits freigegebene Moondrop-Geräte (ohne Dialog). */
+/** Moondrop devices that were already granted (no dialog). */
 export async function grantedDevices(): Promise<HIDDevice[]> {
   if (!webHidSupported()) return [];
   const all = await navigator.hid.getDevices();
   return all.filter((d) => d.vendorId === DAWN_PRO_2.vendorId);
 }
 
-/** Einmaliger Kopplungsdialog (braucht eine Nutzergeste). */
+/** One-time pairing dialog (needs a user gesture). */
 export async function requestDevices(): Promise<HIDDevice[]> {
   return navigator.hid.requestDevice({ filters: FILTERS });
 }
@@ -68,8 +68,8 @@ export class WebHidTransport implements HidTransport {
   }
 
   async open(): Promise<void> {
-    if (this.info.variant !== 'native') throw new Error(`Nicht unterstützte Variante "${this.info.productName}" (${hex4(this.info.productId)})`);
-    if (!hasPeqReport(this.device)) throw new Error('Dieses HID-Interface hat keinen Report 0x4B');
+    if (this.info.variant !== 'native') throw new Error(`Unsupported variant "${this.info.productName}" (${hex4(this.info.productId)})`);
+    if (!hasPeqReport(this.device)) throw new Error('This HID interface has no report 0x4B');
     if (!this.device.opened) await this.device.open();
     this.device.addEventListener('inputreport', this.onInput);
     navigator.hid.addEventListener('disconnect', this.onDisc);

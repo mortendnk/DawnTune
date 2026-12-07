@@ -1,6 +1,6 @@
 /**
- * App-Zustand gegen den Mock: Sync-Status, Änderungen während eines Writes, ungesendete Arbeit beim Reconnect,
- * Pegel. Echte Pausen (ein Write ≈ 1 s), daher längere Timeouts.
+ * App state against the mock: sync status, changes during a write, unsent work on reconnect,
+ * level. Real pauses (one write ≈ 1 s), hence longer timeouts.
  */
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { app } from '../src/app/state.svelte';
@@ -15,7 +15,7 @@ async function until(cond: () => boolean, ms = 8000): Promise<void> {
     await wait(20);
   }
 }
-/** Bänder, die der Mock in Bank 9 hält, als Register-Tupel. */
+/** Bands the mock holds in bank 9, as register tuples. */
 function deviceBands(mock: MockTransport): string {
   return mock.banks.get(9)!.map((b) => `${b[33]}/${b[27]! | (b[28]! << 8)}/${(((b[31]! | (b[32]! << 8)) << 16) >> 16)}`).join(',');
 }
@@ -42,30 +42,30 @@ afterEach(async () => {
 });
 
 describe('App-Zustand', () => {
-  it('nach dem Verbinden zeigt die App den Gerätezustand und ist synchron', async () => {
+  it('after connecting the app shows the device state and is in sync', async () => {
     await connectMock();
     expect(app.current.origin).toBe('device');
     expect(app.sync).toBe('synced');
   });
 
-  it('Änderung während eines laufenden Writes wird nachgesendet (kein falsches „synced“)', async () => {
+  it('a change during a running write is sent afterwards (no false "synced")', async () => {
     await connectMock();
     app.beginEdit();
     app.setBand(3, { gain: 3 });
     await until(() => app.sync === 'sending');
     app.beginEdit();
-    app.setBand(5, { gain: -4 }); // während des Writes
+    app.setBand(5, { gain: -4 }); // during the write
     await until(() => app.sync === 'synced' && deviceBands(mock) === currentBands(), 10000);
     expect(deviceBands(mock)).toBe(currentBands());
   }, 15000);
 
-  it('ungesendete Arbeit überlebt einen Reconnect und wird gesendet; Undo bleibt erhalten', async () => {
+  it('unsent work survives a reconnect and is sent; undo is kept', async () => {
     await connectMock();
     await connection.disconnect();
     app.beginEdit();
-    app.setBand(2, { gain: -6.5 }); // offline bearbeitet
+    app.setBand(2, { gain: -6.5 }); // edited offline
     const edited = currentBands();
-    await connectMock(); // Mock startet mit Werkszustand
+    await connectMock(); // mock starts in its initial state
     expect(currentBands()).toBe(edited);
     await until(() => app.sync === 'synced', 10000);
     expect(deviceBands(mock)).toBe(edited);
@@ -73,23 +73,23 @@ describe('App-Zustand', () => {
     expect(app.current.bands[2]!.gain).not.toBe(-6.5);
   }, 15000);
 
-  it('No-op-Geste + extern geändertes Gerät: App übernimmt den Gerätezustand statt ihn zu überschreiben', async () => {
+  it('no-op gesture + externally changed device: the app adopts the device state instead of overwriting it', async () => {
     await connectMock();
     await until(() => app.sync === 'synced');
     app.beginEdit();
-    app.commit(); // z. B. Klick auf einen Bandpunkt ohne Bewegung
+    app.commit(); // e.g. a click on a band point without movement
     await wait(600);
-    // Gerät wird extern geändert (z. B. MOONDROP Hub): Band 1 auf 100 Hz
+    // device is changed externally (e.g. MOONDROP Hub): band 1 to 100 Hz
     const b0 = mock.banks.get(9)![0]!;
     b0[27] = 100; b0[28] = 0;
     const savesBefore = mock.saves;
     await connection.readAll();
     await wait(800);
     expect(app.current.bands[0]!.freq).toBe(100);
-    expect(mock.saves).toBe(savesBefore); // nichts überschrieben
+    expect(mock.saves).toBe(savesBefore); // nothing overwritten
   }, 15000);
 
-  it('Zurücksetzen: flache Bänder, Preamp und Pegel 0 dB auf dem Gerät; Undo stellt wieder her', async () => {
+  it('reset: flat bands, preamp and level 0 dB on the device; undo restores', async () => {
     await connectMock();
     await until(() => app.sync === 'synced');
     app.beginEdit();
@@ -106,7 +106,7 @@ describe('App-Zustand', () => {
     await until(() => app.sync === 'synced', 8000);
   }, 25000);
 
-  it('Pegel live: nur 01 23 beim Ziehen, danach genau ein Speichern', async () => {
+  it('live level: only 01 23 while dragging, then exactly one save', async () => {
     await connectMock();
     await until(() => app.sync === 'synced');
     const before = mock.sent.length;

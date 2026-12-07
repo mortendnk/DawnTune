@@ -1,15 +1,15 @@
 /**
- * DawnTune Geräte-CLI (Desktop, node-hid): dieselbe Session, derselbe Codec und dieselbe Allowlist wie die App.
+ * DawnTune device CLI (desktop, node-hid): same session, same codec and same allowlist as the app.
  *
  *   npx tsx tools/device-cli.ts info
  *   npx tsx tools/device-cli.ts read
- *   npx tsx tools/device-cli.ts backup <datei.json>
- *   npx tsx tools/device-cli.ts restore <datei.json>        (Bänder byte-genau inkl. Koeffizienten + Pre-Gain)
- *   npx tsx tools/device-cli.ts write-test                  (Testprofil, Read-back)
- *   npx tsx tools/device-cli.ts pregain <dB>                (T5: nur 01 23, kein Save)
- *   npx tsx tools/device-cli.ts watch <Sekunden>            (T3: Index/Gains/Band 1 pollen, Änderungen ausgeben)
+ *   npx tsx tools/device-cli.ts backup <file.json>
+ *   npx tsx tools/device-cli.ts restore <file.json>        (bands byte-exact incl. coefficients + pre-gain)
+ *   npx tsx tools/device-cli.ts write-test                  (test profile, read-back)
+ *   npx tsx tools/device-cli.ts pregain <dB>                (T5: only 01 23, no save)
+ *   npx tsx tools/device-cli.ts watch <seconds>             (T3: poll index/gains/band 1, print changes)
  *
- * Jede Sitzung schreibt ein TX/RX-Log nach research/device-runs/.
+ * Each session writes a TX/RX log to research/device-runs/.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,7 +24,7 @@ import { guardAndPad } from '../src/transport/guard';
 import type { DeviceInfo, HidTransport, ReportListener } from '../src/transport/types';
 
 class NodeHidTransport implements HidTransport {
-  readonly kind = 'webhid' as const; // Desktop-Pfad
+  readonly kind = 'webhid' as const; // desktop path
   readonly info: DeviceInfo;
   private dev: HID.HIDAsync | null = null;
   private listeners = new Set<ReportListener>();
@@ -36,7 +36,7 @@ class NodeHidTransport implements HidTransport {
     };
   }
   async open(): Promise<void> {
-    if (this.info.variant !== 'native') throw new Error(`Nicht unterstützt: "${this.info.productName}"`);
+    if (this.info.variant !== 'native') throw new Error(`Unsupported: "${this.info.productName}"`);
     this.dev = await HID.HIDAsync.open(this.d.path!);
     this.dev.on('data', (buf: Buffer) => {
       const id = buf[0] ?? 0;
@@ -48,7 +48,7 @@ class NodeHidTransport implements HidTransport {
   async send(reportId: number, payload: Uint8Array): Promise<void> {
     const padded = guardAndPad(reportId, payload);
     const n = await this.dev!.write([reportId, ...padded]);
-    if (n !== padded.length + 1) throw new Error(`write: ${n} von ${padded.length + 1} Byte`);
+    if (n !== padded.length + 1) throw new Error(`write: ${n} of ${padded.length + 1} bytes`);
   }
   onReport(cb: ReportListener): () => void {
     this.listeners.add(cb);
@@ -61,7 +61,7 @@ class NodeHidTransport implements HidTransport {
     if (d) await d.close().catch(() => undefined);
   }
   descriptor(): string | null {
-    return null; // node-hid liefert unter Windows keinen Report-Deskriptor
+    return null; // node-hid provides no report descriptor on Windows
   }
 }
 
@@ -71,15 +71,15 @@ const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 function table(s: Snapshot): string {
   const rows = s.raw.map((r, i) => {
     const b = s.bands[i] as Band;
-    return `  ${i + 1}  ${b.type.padEnd(2)} ${String(r.freq).padStart(5)} Hz  ${(r.gain8 / 256).toFixed(2).padStart(6)} dB  Q ${b.q.toFixed(3).padStart(6)} (Reg ${r.q8})  Typ ${r.type}  Bank ${r.bank}`;
+    return `  ${i + 1}  ${b.type.padEnd(2)} ${String(r.freq).padStart(5)} Hz  ${(r.gain8 / 256).toFixed(2).padStart(6)} dB  Q ${b.q.toFixed(3).padStart(6)} (reg ${r.q8})  type ${r.type}  Bank ${r.bank}`;
   });
-  return [`EQ-Index ${s.index} (${s.writable ? 'Custom-PEQ' : 'Werkspreset'})  Global ${s.globalGainRaw / 256} dB  Pre-Gain ${s.preGainRaw === null ? '?' : s.preGainRaw / 256 + ' dB'}`, ...rows].join('\n');
+  return [`EQ index ${s.index} (${s.writable ? 'Custom-PEQ' : 'factory preset'})  Global ${s.globalGainRaw / 256} dB  Pre-gain ${s.preGainRaw === null ? '?' : s.preGainRaw / 256 + ' dB'}`, ...rows].join('\n');
 }
 
 interface Backup { device: DeviceInfo; index: number; globalGainRaw: number; preGainRaw: number | null; bands: { hex: string }[] }
 
 function rawToHex(r: RawBand): string {
-  // Antwortformat rekonstruieren: 80 09 18 00 i 00 00 <Koeff> f q g T 00 Bank
+  // Reconstruct the reply format: 80 09 18 00 i 00 00 <coeff> f q g T 00 bank
   const p = new Uint8Array(36);
   p.set([0x80, 0x09, 0x18, 0, r.index, 0, 0]);
   p.set(r.coefficients, 7);
@@ -88,7 +88,7 @@ function rawToHex(r: RawBand): string {
   return hex(p);
 }
 
-/** Liest jede Sekunde alle Werte und protokolliert Änderungen. Verbindung bleibt offen; nach Abstecken wird neu geöffnet. */
+/** Reads all values every second and logs changes. The connection stays open; after unplugging it is reopened. */
 async function monitor(secs: number): Promise<void> {
   const out: string[] = [];
   const say = (s: string) => { console.log(s); out.push(s); };
@@ -96,7 +96,7 @@ async function monitor(secs: number): Promise<void> {
     mkdirSync(RUN_DIR, { recursive: true });
     writeFileSync(join(RUN_DIR, `${stamp}-monitor.log`), out.join('\n') + '\n');
   };
-  say(`Monitor ${secs} s: Index, Global, Pre-Gain, alle Bänder (Register)`);
+  say(`Monitor ${secs} s: index, global, pre-gain, all bands (registers)`);
   let last = '';
   let t: NodeHidTransport | null = null;
   let session: DawnSession | null = null;
@@ -107,7 +107,7 @@ async function monitor(secs: number): Promise<void> {
     try {
       if (!session) {
         const d = HID.devices().find((x) => x.vendorId === DAWN_PRO_2.vendorId && x.productId === DAWN_PRO_2.productId && x.usagePage === 0x0c);
-        if (!d) throw new Error('nicht verbunden');
+        if (!d) throw new Error('not connected');
         t = new NodeHidTransport(d);
         await t.open();
         session = new DawnSession(t, { timeoutMs: 500 });
@@ -116,7 +116,7 @@ async function monitor(secs: number): Promise<void> {
       key = `Index ${s.index} | Global ${s.globalGainRaw / 256} | Pre ${s.preGainRaw === null ? '?' : s.preGainRaw / 256} | ` +
         s.raw.map((r) => `${r.type}/${r.freq}/${r.gain8 / 256}/${r.q8}`).join(' ');
     } catch (e) {
-      key = (e as Error).message === 'nicht verbunden' ? 'nicht verbunden' : `Fehler: ${(e as Error).message}`;
+      key = (e as Error).message === 'not connected' ? 'not connected' : `Error: ${(e as Error).message}`;
       await drop();
     }
     if (key !== last) { say(`${new Date().toLocaleTimeString()}  ${key}`); last = key; flush(); }
@@ -130,8 +130,8 @@ async function main(): Promise<void> {
   const [cmd = 'read', arg] = process.argv.slice(2);
   if (cmd === 'monitor') return monitor(Number(arg ?? 120));
   const devs = HID.devices().filter((d) => d.vendorId === DAWN_PRO_2.vendorId);
-  if (!devs.length) throw new Error('Kein Moondrop-Gerät (VID 35D8) gefunden');
-  for (const d of devs) console.log(`Gerät: "${d.product}" ${d.vendorId.toString(16)}:${d.productId.toString(16)} UsagePage 0x${(d.usagePage ?? 0).toString(16)} Usage ${d.usage} Interface ${d.interface}`);
+  if (!devs.length) throw new Error('No Moondrop device (VID 35D8) found');
+  for (const d of devs) console.log(`Device: "${d.product}" ${d.vendorId.toString(16)}:${d.productId.toString(16)} UsagePage 0x${(d.usagePage ?? 0).toString(16)} Usage ${d.usage} Interface ${d.interface}`);
   const target = devs.find((d) => d.productId === DAWN_PRO_2.productId && d.usagePage === 0x0c) ?? devs[0]!;
   const t = new NodeHidTransport(target);
   await t.open();
@@ -140,22 +140,22 @@ async function main(): Promise<void> {
   const say = (s: string) => { console.log(s); out.push(s); };
   try {
     if (cmd === 'info') {
-      say(`Report-Deskriptor: ${t.descriptor() ?? '(node-hid liefert keinen)'}`);
+      say(`Report descriptor: ${t.descriptor() ?? '(node-hid provides none)'}`);
       const fw = await session.readFirmware();
-      say(`Firmware: "${fw.text}" roh ${hex(fw.raw.slice(0, 12))}`);
+      say(`Firmware: "${fw.text}" raw ${hex(fw.raw.slice(0, 12))}`);
     } else if (cmd === 'read') {
       const fw = await session.readFirmware();
-      say(`Firmware: "${fw.text}" roh ${hex(fw.raw.slice(0, 12))}`);
+      say(`Firmware: "${fw.text}" raw ${hex(fw.raw.slice(0, 12))}`);
       say(table(await session.read(true)));
     } else if (cmd === 'backup') {
-      if (!arg) throw new Error('Dateiname fehlt');
+      if (!arg) throw new Error('File name missing');
       const s = await session.read(true);
       const b: Backup = { device: t.info, index: s.index, globalGainRaw: s.globalGainRaw, preGainRaw: s.preGainRaw, bands: s.raw.map((r) => ({ hex: rawToHex(r) })) };
       writeFileSync(arg, JSON.stringify(b, null, 1));
       say(table(s));
       say(`Backup → ${arg}`);
     } else if (cmd === 'selftest') {
-      // Backup → Testprofil → Grenzwerte → Pre-Gain einzeln → Backup zurück; Wiederherstellung auch bei Fehlern.
+      // Backup → test profile → limits → pre-gain alone → restore backup; restoration also happens on errors.
       const orig = await session.read(true);
       const origHex = orig.raw.map(rawToHex);
       const results: string[] = [];
@@ -168,27 +168,27 @@ async function main(): Promise<void> {
           { type: 'PK', freq: 1200, gain: 0.5, q: 0.9 }, { type: 'PK', freq: 3100, gain: -1.5, q: 2.5 },
           { type: 'PK', freq: 6000, gain: -2.5, q: 3 }, { type: 'PK', freq: 8500, gain: 1, q: 2 },
         ], -4.5);
-        check('Testprofil schreiben + Read-back', w1.verified, `${(performance.now() - t0).toFixed(0)} ms ${w1.problems.join('; ')}`);
+        check('Write test profile + read-back', w1.verified, `${(performance.now() - t0).toFixed(0)} ms ${w1.problems.join('; ')}`);
         const w2 = await session.write([
           { type: 'LS', freq: 20, gain: -18, q: 0.1 }, { type: 'HS', freq: 10000, gain: 6, q: 0.7 },
           { type: 'PK', freq: 20000, gain: 12, q: 10 }, { type: 'PK', freq: 20, gain: -18, q: 0.1 },
           { type: 'LP', freq: 18000, gain: 0, q: 0.71 }, { type: 'HP', freq: 20, gain: 0, q: 0.71 },
           { type: 'PK', freq: 1000, gain: -0.1, q: 7.07 }, { type: 'HS', freq: 8000, gain: -6, q: 1.5 },
         ], -12);
-        check('Grenzwerte (Gain −18/+12, Q 0.1/10/7.07, LP/HP, HS +6 dB, Pre −12) + Read-back', w2.verified, w2.problems.join('; '));
+        check('Limits (gain −18/+12, Q 0.1/10/7.07, LP/HP, HS +6 dB, pre −12) + read-back', w2.verified, w2.problems.join('; '));
         const p = await session.writePreGainOnly(-13.7);
-        check('Pre-Gain einzeln (−13.7 dB)', p.afterRaw === p.sentRaw, `gelesen ${p.afterRaw === null ? '?' : p.afterRaw / 256} dB`);
+        check('Pre-gain alone (−13.7 dB)', p.afterRaw === p.sentRaw, `read ${p.afterRaw === null ? '?' : p.afterRaw / 256} dB`);
       } catch (e) {
-        check('Ablauf', false, (e as Error).message);
+        check('Sequence', false, (e as Error).message);
       } finally {
         const writes = orig.raw.map(bandWriteFromRaw);
         const r = await session.writeBands(writes, orig.preGainRaw === null ? null : orig.preGainRaw / 256);
         const now = (await session.read(true)).raw.map(rawToHex);
-        check('Ursprungszustand byte-genau zurück', r.verified && now.every((h, i) => h === origHex[i]), r.problems.join('; '));
+        check('Original state restored byte-exact', r.verified && now.every((h, i) => h === origHex[i]), r.problems.join('; '));
       }
-      say(`\nErgebnis: ${results.every((x) => x.startsWith('OK')) ? 'ALLE OK' : 'FEHLER'}`);
+      say(`\nResult: ${results.every((x) => x.startsWith('OK')) ? 'ALL OK' : 'FAILED'}`);
     } else if (cmd === 'restore') {
-      if (!arg) throw new Error('Dateiname fehlt');
+      if (!arg) throw new Error('File name missing');
       const b = JSON.parse(readFileSync(arg, 'utf-8')) as Backup;
       const writes = b.bands.map((x, i) => {
         const p = fromHex(x.hex);
@@ -200,7 +200,7 @@ async function main(): Promise<void> {
       });
       const r = await session.writeBands(writes, b.preGainRaw === null ? null : b.preGainRaw / 256);
       say(table(r.after));
-      say(r.verified ? 'Wiederhergestellt, Read-back byte-genau identisch ✓' : `Abweichung: ${r.problems.join('; ')}`);
+      say(r.verified ? 'Restored, read-back byte-exact identical ✓' : `Mismatch: ${r.problems.join('; ')}`);
     } else if (cmd === 'write-test') {
       const profile: Band[] = [
         { type: 'LS', freq: 105, gain: 2.5, q: 0.7 }, { type: 'HS', freq: 10000, gain: -1.5, q: 0.7 },
@@ -211,14 +211,14 @@ async function main(): Promise<void> {
       const t0 = performance.now();
       const r = await session.write(profile, -4.5);
       say(table(r.after));
-      say(`${r.verified ? 'Write verifiziert ✓' : `Abweichung: ${r.problems.join('; ')}`} (${r.sent} Frames, ${(performance.now() - t0).toFixed(0)} ms inkl. Reads)`);
+      say(`${r.verified ? 'Write verified ✓' : `Mismatch: ${r.problems.join('; ')}`} (${r.sent} frames, ${(performance.now() - t0).toFixed(0)} ms incl. reads)`);
     } else if (cmd === 'pregain') {
       const db = Number(arg);
       const r = await session.writePreGainOnly(db);
-      say(`Pre-Gain einzeln: vorher ${r.beforeRaw === null ? '?' : r.beforeRaw / 256} dB → gesendet ${r.sentRaw / 256} dB → gelesen ${r.afterRaw === null ? '?' : r.afterRaw / 256} dB, EQ-Index ${r.index}`);
+      say(`Pre-gain alone: before ${r.beforeRaw === null ? '?' : r.beforeRaw / 256} dB → sent ${r.sentRaw / 256} dB → read ${r.afterRaw === null ? '?' : r.afterRaw / 256} dB, EQ index ${r.index}`);
     } else if (cmd === 'watch') {
       const secs = Number(arg ?? 60);
-      say(`Beobachte ${secs} s (Index, Global, Pre-Gain, Band 1) …`);
+      say(`Watching ${secs} s (index, global, pre-gain, band 1) …`);
       let last = '';
       const end = Date.now() + secs * 1000;
       while (Date.now() < end) {
@@ -228,7 +228,7 @@ async function main(): Promise<void> {
         await new Promise((r) => setTimeout(r, 700));
       }
     } else {
-      throw new Error(`Unbekannter Befehl ${cmd}`);
+      throw new Error(`Unknown command ${cmd}`);
     }
   } finally {
     session.dispose();
@@ -240,4 +240,4 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((e: Error) => { console.error(`FEHLER: ${e.message}`); process.exit(1); });
+main().catch((e: Error) => { console.error(`ERROR: ${e.message}`); process.exit(1); });

@@ -1,4 +1,4 @@
-/** Lädt die eingebaute Profil-DB (public/db) lazy: Index sofort, Details erst bei Auswahl. */
+/** Lazily loads the built-in profile DB (public/db): index immediately, details only on selection. */
 import type { DbIndexFile, DbMeta, DbProfile, DbTarget, FormFactor } from './types';
 
 const BASE = `${import.meta.env.BASE_URL ?? './'}db/`;
@@ -10,7 +10,7 @@ export interface ModelEntry {
   variant: string;
   form: FormFactor;
   display: string;
-  /** Profile dieses Modells, empfohlenes zuerst. */
+  /** Profiles of this model, recommended first. */
   profiles: { id: string; source: string; rig: string; recommended: boolean }[];
 }
 
@@ -30,7 +30,7 @@ export function displayName(manufacturer: string, model: string, variant: string
   return `${manufacturer} ${model}${variant ? ` (${variant})` : ''}`.trim();
 }
 
-/** Gruppiert die Indexzeilen zu Modellen. */
+/** Groups the index rows into models. */
 export function groupIndex(file: DbIndexFile): ModelEntry[] {
   const map = new Map<string, ModelEntry>();
   for (const [id, manufacturer, model, variant, form, source, rig, rec] of file.rows) {

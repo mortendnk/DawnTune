@@ -1,35 +1,47 @@
-# DawnTune Web auf Proxmox (LXC)
+# DawnTune web on Proxmox (LXC)
 
-Dieses Paket enthält die fertig gebaute Web-App (`www/`) und `install.sh`. Das Skript richtet **Caddy** mit **HTTPS** ein.
-HTTPS ist Pflicht: Chrome und Edge erlauben den Zugriff auf den Dongle (WebHID) nur über HTTPS oder `localhost`.
+This package contains the built web app (`www/`) and `install.sh`. The script sets up **Caddy** with **HTTPS**.
+HTTPS is mandatory: Chrome and Edge only allow access to the dongle (WebHID) over HTTPS or on `localhost`.
 
-## Schnellweg: ein Befehl vom PC (im Projektordner)
+## Quick way: one command from your PC (in the project folder)
 
-Erstmalig (legt den Container an):
-
-```bash
-npm run deploy:pve -- <IP-des-Proxmox-Hosts> CREATE=1
-```
-
-Updates (aktualisiert nur den vorhandenen Container, legt nie einen neuen an):
+The first time, this creates the container:
 
 ```bash
-npm run deploy:pve -- <IP-des-Proxmox-Hosts>
+npm run deploy:pve -- <proxmox-host-ip> CREATE=1
 ```
 
-Baut das Paket, kopiert es per `scp` auf den Host und führt dort `pve-deploy.sh` aus. Der Container wird über die gemerkte
-ID (`/root/.dawntune-ctid` auf dem Host) bzw. den Hostnamen `dawntune` gefunden; ohne Treffer bricht das Skript ab, statt
-etwas anzulegen. Unter Windows-PowerShell `npm.cmd` statt `npm` verwenden. Ohne SSH-Schlüssel fragt ssh zweimal
-nach dem root-Passwort des Hosts. Optionen hinten anhängen, z. B. `CTID=150`, `BRIDGE=vmbr1`,
-`NET="ip=192.168.1.50/24,gw=192.168.1.1"`, `DAWNTUNE_HOSTS="dawntune.lan 192.168.1.50"` oder `DAWNTUNE_MODE=http`.
+Updates only touch the existing container and never create a new one:
 
-Danach weiter mit Schritt 3 (CA einmalig importieren).
+```bash
+npm run deploy:pve -- <proxmox-host-ip>
+```
 
-## Manuell
+The command does three things:
 
-## 1. Container anlegen (Proxmox-Shell)
+1. builds the package;
+2. copies it to the host via `scp`;
+3. runs `pve-deploy.sh` there.
 
-Debian-12-Template, 1 Kern, 256 MB RAM und 2 GB Disk reichen. `<ID>` und die Bridge an dein Netz anpassen:
+The script finds the container by the ID it remembered (`/root/.dawntune-ctid` on the host) or by the hostname `dawntune` (also `dawntune.<domain>`). If neither matches, it aborts instead of creating anything.
+
+On Windows PowerShell use `npm.cmd` instead of `npm`. Without an SSH key, ssh asks for the host's root password twice.
+
+You can append options:
+
+- `CTID=150`
+- `BRIDGE=vmbr1`
+- `NET="ip=192.168.1.50/24,gw=192.168.1.1"`
+- `DAWNTUNE_HOSTS="dawntune.lan 192.168.1.50"`
+- `DAWNTUNE_MODE=http`
+
+Then continue with step 3 (import the CA once).
+
+## Manual installation
+
+### 1. Create the container (Proxmox shell)
+
+A Debian 12 template with 1 core, 256 MB RAM and 2 GB disk is enough. Adjust `<ID>` and the bridge to your network:
 
 ```bash
 pveam update && pveam download local debian-12-standard_12.12-1_amd64.tar.zst
@@ -39,56 +51,60 @@ pveam update && pveam download local debian-12-standard_12.12-1_amd64.tar.zst
 pct create <ID> local:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst --hostname dawntune --cores 1 --memory 256 --rootfs local-lvm:2 --net0 name=eth0,bridge=vmbr0,ip=dhcp --unprivileged 1 --features nesting=1 --start 1
 ```
 
-Den genauen Template-Namen zeigt `pveam available | grep debian-12`.
+`pveam available | grep debian-12` shows the exact template name.
 
-## 2. Paket hineinkopieren und installieren
+### 2. Copy the package in and install
 
 ```bash
-pct push <ID> dawntune-web-1.0.0.tar.gz /root/dawntune-web.tar.gz
+pct push <ID> dawntune-web-<version>.tar.gz /root/dawntune-web.tar.gz
 ```
 
 ```bash
 pct exec <ID> -- bash -c "cd /root && tar xzf dawntune-web.tar.gz && bash dawntune-web/install.sh"
 ```
 
-Am Ende gibt das Skript die URLs aus, z. B. `https://192.168.1.50/`.
+At the end the script prints the URLs, e.g. `https://192.168.1.50/`.
 
-Feste Namen statt automatisch erkannter IP und Hostname:
+To use fixed names instead of the automatically detected IP and hostname:
 
 ```bash
 pct exec <ID> -- bash -c "cd /root && DAWNTUNE_HOSTS='dawntune.lan 192.168.1.50' bash dawntune-web/install.sh"
 ```
 
-## 3. Einmalig pro PC: der internen CA vertrauen
+### 3. Once per PC: trust the internal CA
 
-Caddy stellt die HTTPS-Zertifikate selbst aus (eigene Zertifizierungsstelle im Container). Damit Chrome/Edge die Seite
-als sicher einstufen:
+Caddy issues the HTTPS certificates itself, from its own certificate authority inside the container. For Chrome/Edge to treat the site as secure:
 
-1. `http://<IP-des-Containers>/dawntune-ca.crt` öffnen und die Datei speichern.
-2. Doppelklick → **Zertifikat installieren** → **Lokaler Computer** → **Alle Zertifikate in folgendem Speicher speichern** →
-   **Vertrauenswürdige Stammzertifizierungsstellen** → Fertig stellen.
-3. Chrome/Edge komplett schließen und neu öffnen, dann `https://<IP>/` aufrufen. Das Schloss muss ohne Warnung erscheinen.
+1. Open `http://<container-ip>/dawntune-ca.crt` and save the file.
+2. On Windows: double-click the file and go through **Install Certificate**:
+   1. choose **Local Machine**;
+   2. choose **Place all certificates in the following store**;
+   3. pick **Trusted Root Certification Authorities**;
+   4. click **Finish**.
 
-Der Fingerabdruck steht am Ende der Installationsausgabe zum Vergleichen. Die CA bleibt bei Updates erhalten.
+   On macOS/Linux, add it to the system trust store instead.
+3. Fully close and reopen Chrome/Edge, then open `https://<ip>/`. The padlock must appear without a warning.
 
-Über das Installieren-Symbol in der Adressleiste lässt sich DawnTune als App installieren (eigenes Fenster, offline).
+Compare the fingerprint with the one printed at the end of the installation output. The CA is kept across updates.
 
-## Update
+You can install DawnTune as an app via the install icon in the address bar (own window, works offline).
 
-Neues Paket hineinkopieren und `install.sh` erneut ausführen (Schritt 2). Web-Dateien werden ersetzt, die CA bleibt.
+## Updating
 
-## Hinter vorhandenem Reverse-Proxy (z. B. Nginx Proxy Manager)
+Copy the new package in and run `install.sh` again (step 2). The web files are replaced; the CA stays.
 
-Wenn du schon eine Domain mit echtem Zertifikat hast:
+## Behind an existing reverse proxy (e.g. Nginx Proxy Manager)
+
+If you already have a domain with a real certificate:
 
 ```bash
 pct exec <ID> -- bash -c "cd /root && DAWNTUNE_MODE=http DAWNTUNE_PORT=8080 bash dawntune-web/install.sh"
 ```
 
-Dann im Reverse-Proxy eine HTTPS-Domain auf `http://<IP>:8080` zeigen lassen. Ein CA-Import entfällt.
+Then point an HTTPS host in your reverse proxy to `http://<ip>:8080`. No CA import is needed.
 
-## Fehlersuche
+## Troubleshooting
 
 - `pct exec <ID> -- journalctl -u caddy -n 50`
-- Seite lädt, aber „Gerät koppeln“ fehlt: die Seite läuft nicht als sicherer Kontext (CA nicht importiert oder per HTTP aufgerufen).
-- Die vorherige Caddy-Konfiguration liegt als `/etc/caddy/Caddyfile.vor-dawntune` im Container.
+- The page loads but "Pair device" is missing: the page is not running in a secure context. Either the CA was not imported, or the page was opened via plain HTTP.
+- The previous Caddy configuration is kept as `/etc/caddy/Caddyfile.vor-dawntune` in the container.

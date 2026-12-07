@@ -9,7 +9,7 @@
         <item name="colorAccent">@color/colorAccent</item>
     </style>
 
-    <!-- DawnTune: dunkle App, dunkle Systemleisten mit hellen Symbolen -->
+    <!-- DawnTune: dark app, dark system bars with light icons -->
     <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>

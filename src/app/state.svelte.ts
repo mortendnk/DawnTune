@@ -1,6 +1,6 @@
 /**
- * Zentraler App-Zustand: aktuelles Profil (8 Bänder + Preamp + optional Messung/Target), Undo, Auto-Send mit Debounce,
- * Sync-Status zum Gerät, Recents, Einstellungen und eigene Profile/Targets (IndexedDB).
+ * Central app state: current profile (8 bands + preamp + optional measurement/target), undo, debounced auto-send,
+ * sync status with the device, recents, settings and custom profiles/targets (IndexedDB).
  */
 import { planFor, preGainRaw } from '../core/codec';
 import { DAWN_PRO_2 } from '../core/device';
@@ -13,6 +13,7 @@ import { NotWritableError, type Snapshot } from '../device/session';
 import { fitCurveAsync, fitProfileAsync } from '../opt/client';
 import type { FitOptions } from '../opt/optimizer';
 import { kvClear, kvGet, kvSet } from './storage';
+import { i18n, t, type LangSetting } from '../i18n/index.svelte';
 
 export type Origin = 'none' | 'device' | 'db' | 'import' | 'custom' | 'manual';
 
@@ -29,19 +30,21 @@ export interface Current {
   targetId?: string;
   targetName?: string;
   target?: number[];
-  /** Fit-Optionen für Live-Retarget. */
+  /** Fit options for live retarget. */
   opts: FitOptions;
-  /** true, wenn die Bänder aus Retarget/Import-Fit stammen und vom DB-Profil abweichen. */
+  /** true if the bands come from a retarget/import fit and differ from the DB profile. */
   refit?: boolean;
 }
 
 export interface Recent { modelKey: string; display: string; profileId: string }
 export interface Settings {
   autoSend: boolean; theme: 'dark' | 'light'; hintDone: boolean; showDebug: boolean;
-  /** Pegel (dB ≤ 0): Offset auf den Profil-Preamp; ans Gerät geht Pre-Gain = Preamp + Pegel. */
+  /** Level (dB ≤ 0): offset on the profile preamp; the device gets pre-gain = preamp + level. */
   level: number;
-  /** true = Pegel wirkt sofort per `01 23` (flüchtig, T5 14.11.2026); gespeichert wird 1,5 s nach dem Loslassen. */
+  /** true = level takes effect immediately via `01 23` (volatile, T5 2026-11-14); saved 1.5 s after release. */
   levelLive: boolean;
+  /** UI language; 'auto' follows the browser. */
+  lang: LangSetting;
 }
 export interface CustomProfile { id: string; name: string; bands: Band[]; preamp: number; measurement?: number[]; targetName?: string; target?: number[]; opts?: FitOptions }
 export interface CustomTarget { id: string; name: string; fr: number[] }
@@ -60,7 +63,7 @@ function pad8(bands: readonly Band[]): Band[] {
   return n.map((def, i) => (bands[i] ? { ...bands[i] } : def));
 }
 
-/** Registerschlüssel für den Vergleich „angezeigt = auf Gerät“. */
+/** Register key for the "displayed = on device" comparison. */
 export function registerKey(bands: readonly Band[], preamp: number | null): string {
   const plan = planFor(bands, null);
   const regs = plan.bands.map((b) => `${b.type}/${b.freq}/${b.q8}/${b.gain8}`).join(',');
@@ -79,24 +82,24 @@ class AppState {
   syncMessage = $state<string | null>(null);
   lastFitMs = $state<number | null>(null);
   fitting = $state(false);
-  settings = $state<Settings>({ autoSend: true, theme: 'dark', hintDone: false, showDebug: false, level: 0, levelLive: true });
+  settings = $state<Settings>({ autoSend: true, theme: 'dark', hintDone: false, showDebug: false, level: 0, levelLive: true, lang: 'auto' });
   recents = $state<Recent[]>([]);
   customProfiles = $state<CustomProfile[]>([]);
   customTargets = $state<CustomTarget[]>([]);
   grid = $state<number[]>([]);
-  /** Registerschlüssel dessen, was zuletzt auf dem Gerät bestätigt wurde. */
+  /** Register key of what was last confirmed on the device. */
   private deviceKey = $state<string | null>(null);
   private history: string[] = [];
   private future: string[] = [];
   private sendTimer: ReturnType<typeof setTimeout> | null = null;
   private sendQueued = false;
-  /** Erhöht bei jedem Austausch des aktuellen Profils; verwirft überholte Fits/Ladevorgänge. */
+  /** Incremented on every replacement of the current profile; discards stale fits/loads. */
   private fitSeq = 0;
   private selectSeq = 0;
-  /** Lokale Änderungen, die noch nicht bestätigt auf dem Gerät sind (nicht persistiert über App-Neustart). */
+  /** Local changes not yet confirmed on the device (not persisted across app restarts). */
   private unsent = false;
 
-  /** Pre-Gain, der tatsächlich ans Gerät geht: Profil-Preamp + Pegel, auf das 0.1-dB-Raster, −128..0 dB. */
+  /** Pre-gain that actually goes to the device: profile preamp + level, on the 0.1 dB grid, −128..0 dB. */
   readonly effectivePreamp = $derived(Math.round(Math.max(DAWN_PRO_2.preGainMin, Math.min(0, this.current.preamp + this.settings.level)) * 10) / 10);
   readonly issues = $derived(planFor(this.current.bands, this.effectivePreamp).issues);
   readonly currentKey = $derived(registerKey(this.current.bands, this.effectivePreamp));
@@ -113,6 +116,7 @@ class AppState {
     if (targets) this.customTargets = targets;
     if (last && Array.isArray(last.bands) && last.bands.length === 8) this.current = last;
     this.applyTheme();
+    i18n.set(this.settings.lang);
     loadMeta().then((m) => (this.grid = m.grid)).catch((e) => hexlog.warn(`DB-Meta: ${(e as Error).message}`));
     connection.onSnapshot((s, origin) => this.onSnapshot(s, origin));
     $effect.root(() => {
@@ -123,26 +127,26 @@ class AppState {
     });
   }
 
-  // ---- Gerät -------------------------------------------------------------------------------------------------------
+  // ---- Device ------------------------------------------------------------------------------------------------------
 
   private onSnapshot(s: Snapshot, origin: 'read' | 'write'): void {
     this.deviceKey = snapshotKey(s);
     if (origin === 'read') {
       const dev = s.raw.map((_, i) => s.bands[i] as Band);
-      // Gerät hält Preamp + Pegel; der Profil-Preamp ist der Rest.
+      // The device holds preamp + level; the profile preamp is the remainder.
       const preamp = s.preGainRaw !== null ? Math.max(PREAMP_MIN_UI, Math.min(0, Math.round((s.preGainRaw / 256 - this.settings.level) * 10) / 10)) : this.current.preamp;
       const same = registerKey(this.current.bands, null).split('|')[0] === this.deviceKey.split('|')[0];
       if (same) {
-        // Gespeichertes Profil passt zum Gerät → behalten (mit Name/Messung); offline geänderter Preamp/Pegel wird nachgesendet
+        // Stored profile matches the device → keep it (with name/measurement); preamp/level changed offline is sent afterwards
         if (this.unsent && this.settings.autoSend) this.scheduleSend();
       } else if (this.unsent) {
-        // Nicht gesendete Arbeit (z. B. Import während Android-Pause, Offline-Auswahl) hat Vorrang vor dem Gerätezustand
+        // Unsent work (e.g. an import during Android pause, an offline selection) takes precedence over the device state
         if (this.settings.autoSend) this.scheduleSend();
       } else {
         this.pushHistory();
         const neutral = neutralBands();
         this.setCurrent({
-          name: 'Auf dem Gerät', origin: 'device', preamp, opts: {},
+          name: t('profile.onDevice'), origin: 'device', preamp, opts: {},
           bands: dev.map((b, i) => (b.enabled === false ? (neutral[i] as Band) : { type: b.type, freq: b.freq, gain: b.gain, q: Math.round(b.q * 1000) / 1000 })),
         });
       }
@@ -158,11 +162,11 @@ class AppState {
     const [regs, pre] = this.currentKey.split('|');
     const [dregs, dpre] = this.deviceKey.split('|');
     this.sync = regs === dregs && (dpre === '?' || pre === dpre) && !this.needsPersist ? 'synced' : 'dirty';
-    // Angezeigt = auf Gerät: nichts mehr ungesendet (auch nach No-op-Gesten wie einem Klick auf einen Bandpunkt)
+    // Displayed = on device: nothing unsent anymore (also after no-op gestures like a click on a band point)
     if (this.sync === 'synced') this.unsent = false;
   }
 
-  /** Nach einer Änderung: bei Auto-Send entprellt senden. */
+  /** After a change: send debounced when auto-send is on. */
   private changed(): void {
     this.unsent = true;
     void kvSet('current', $state.snapshot(this.current));
@@ -175,21 +179,21 @@ class AppState {
     this.sendTimer = setTimeout(() => { this.sendTimer = null; void this.send(); }, delay);
   }
 
-  /** Sendet, wenn verbunden, beschreibbar, gültig und abweichend. */
+  /** Sends when connected, writable, valid and different. */
   async send(force = false): Promise<void> {
     const session = connection.session;
-    if (!session) { this.syncMessage = 'Kein Gerät verbunden'; return; }
+    if (!session) { this.syncMessage = t('msg.noDevice'); return; }
     if (this.sync === 'sending') { this.sendQueued = true; return; }
     if (connection.snapshot && !connection.snapshot.writable) {
       this.sync = 'blocked';
-      this.syncMessage = `Gerät steht auf Werkspreset (EQ-Index ${connection.snapshot.index}) – nichts gesendet`;
+      this.syncMessage = t('msg.factoryPreset', { index: connection.snapshot.index });
       return;
     }
     if (this.issues.length) { this.syncMessage = this.issues.join('; '); return; }
     if (!force && this.sync === 'synced') return;
     this.sync = 'sending';
     this.syncMessage = null;
-    // Schlüssel des tatsächlich gesendeten Stands festhalten: Änderungen während des Writes bleiben „ungesendet“.
+    // Remember the key of the state actually sent: changes made during the write stay "unsent".
     const sentKey = this.currentKey;
     try {
       const r = await session.write($state.snapshot(this.current.bands), this.effectivePreamp);
@@ -199,10 +203,10 @@ class AppState {
         this.deviceKey = r.after.preGainRaw === null ? `${sentKey.split('|')[0]}|?` : sentKey;
         this.unsent = this.currentKey !== sentKey;
         this.sync = 'synced';
-        this.syncMessage = r.after.preGainRaw === null ? 'Bänder bestätigt, Pre-Gain nicht lesbar' : null;
+        this.syncMessage = r.after.preGainRaw === null ? t('msg.preGainUnread') : null;
       } else {
         this.sync = 'error';
-        this.syncMessage = `Read-back abweichend: ${r.problems.join('; ')}`;
+        this.syncMessage = t('msg.readbackMismatch', { problems: r.problems.join('; ') });
       }
     } catch (e) {
       this.sync = e instanceof NotWritableError ? 'blocked' : 'error';
@@ -216,7 +220,7 @@ class AppState {
     }
   }
 
-  /** Ersetzt das aktuelle Profil; laufende Fits und Ladevorgänge des alten Profils werden dadurch verworfen. */
+  /** Replaces the current profile; running fits and loads of the old profile are discarded. */
   private setCurrent(c: Current): void {
     this.fitSeq++;
     this.fitting = false;
@@ -255,12 +259,12 @@ class AppState {
     try {
       p = await loadProfile(pid);
     } catch (e) {
-      this.syncMessage = `Profil nicht ladbar: ${(e as Error).message}`;
+      this.syncMessage = t('msg.profileLoadFailed', { msg: (e as Error).message });
       return;
     }
     let target: number[] | undefined;
     try { target = (await loadTarget(targetIdFromName(p.target))).fr; } catch { target = undefined; }
-    if (seq !== this.selectSeq) return; // inzwischen anderes Modell gewählt
+    if (seq !== this.selectSeq) return; // another model was selected meanwhile
     this.pushHistory();
     this.setCurrent({
       name: entry.display, origin: 'db', dbId: p.id, modelKey: entry.key, label: p.label,
@@ -302,10 +306,10 @@ class AppState {
 
   // ---- Bearbeiten --------------------------------------------------------------------------------------------------
 
-  /** Beginn einer Bearbeitung (Drag, Eingabe): Undo-Punkt setzen. */
+  /** Start of an edit (drag, input): set an undo point. */
   beginEdit(): void { this.pushHistory(); }
 
-  /** Ändert ein Band (auf Gerätegrenzen geklemmt). `commit` = Ende der Geste → speichern/senden. */
+  /** Changes a band (clamped to device limits). `commit` = end of the gesture → save/send. */
   setBand(i: number, patch: Partial<Band>, commit = true): void {
     const b = this.current.bands[i];
     if (!b) return;
@@ -325,15 +329,15 @@ class AppState {
     if (commit) this.changed();
   }
 
-  /** Commit einer Geste ohne weitere Änderung. */
+  /** Commits a gesture without further change. */
   commit(): void { this.changed(); }
 
-  // ---- Pegel -------------------------------------------------------------------------------------------------------
+  // ---- Level -------------------------------------------------------------------------------------------------------
 
   /**
-   * Pegelregler. Live (Standard): während der Geste nur `01 23` (wirkt sofort, ist aber flüchtig – Gerätetest T5),
-   * 1,5 s nach dem Loslassen einmal die volle Hub-Sequenz mit Save, damit der Pegel ein Abstecken überlebt.
-   * Ohne Live: nur die volle Sequenz nach 500 ms Ruhe. In beiden Fällen ein Flash-Write pro Geste.
+   * Level control. Live (default): during the gesture only `01 23` (takes effect immediately but is volatile – device test T5),
+   * 1.5 s after release the full Hub sequence with save, once, so the level survives unplugging.
+   * Without live: only the full sequence after 500 ms of rest. Either way one flash write per gesture.
    */
   setLevel(db: number, commit: boolean): void {
     this.settings.level = Math.round(Math.max(PREAMP_MIN_UI, Math.min(0, db)) * 10) / 10;
@@ -353,16 +357,16 @@ class AppState {
     }, 1500);
   }
   private persistTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Live-Pegel wurde gesendet, aber noch nicht gespeichert. */
+  /** Live level was sent but not saved yet. */
   private needsPersist = false;
 
   private async sendLevelLive(): Promise<void> {
     const session = connection.session;
     if (!session || !this.settings.autoSend || this.sync === 'blocked') return;
-    // Während eines laufenden Writes: danach mit der vollen Sequenz nachsenden statt verwerfen
+    // During a running write: send afterwards with the full sequence instead of dropping it
     if (this.sync === 'sending') { this.sendQueued = true; return; }
     const want = preGainRaw(this.effectivePreamp);
-    if (this.deviceKey?.endsWith(`|${want}`)) return; // schon auf dem Gerät
+    if (this.deviceKey?.endsWith(`|${want}`)) return; // already on the device
     try {
       const r = await session.writePreGainOnly(this.effectivePreamp);
       this.needsPersist = true;
@@ -392,12 +396,12 @@ class AppState {
     await this.refit();
   }
 
-  /** Messung + Target → 8 Filter (Web Worker). */
+  /** Measurement + target → 8 filters (web worker). */
   async refit(): Promise<void> {
     const c = this.current;
     if (!c.measurement || !c.target || !this.grid.length) return;
     if (c.measurement.length !== this.grid.length || c.target.length !== this.grid.length) {
-      this.syncMessage = 'Messung/Target passen nicht zum Frequenzraster der Profil-DB – bitte Profil neu wählen.';
+      this.syncMessage = t('msg.gridMismatch');
       return;
     }
     const seq = ++this.fitSeq;
@@ -413,13 +417,13 @@ class AppState {
       this.changed();
     } catch (e) {
       hexlog.error(`Fit: ${(e as Error).message}`);
-      this.syncMessage = `Fit fehlgeschlagen: ${(e as Error).message}`;
+      this.syncMessage = t('msg.fitFailed', { msg: (e as Error).message });
     } finally {
       if (seq === this.fitSeq) this.fitting = false;
     }
   }
 
-  /** Beliebige Filterliste (z. B. 10 importierte) als EQ-Kurve auf 8 Filter fitten. */
+  /** Fits any filter list (e.g. 10 imported ones) as an EQ curve onto 8 filters. */
   async refitCurve(eq: number[], name: string): Promise<'ok' | 'nogrid' | 'stale' | 'error'> {
     if (!this.grid.length || eq.length !== this.grid.length) return 'nogrid';
     const seq = ++this.fitSeq;
@@ -435,24 +439,24 @@ class AppState {
       return 'ok';
     } catch (e) {
       hexlog.error(`Fit: ${(e as Error).message}`);
-      this.syncMessage = `Fit fehlgeschlagen: ${(e as Error).message}`;
+      this.syncMessage = t('msg.fitFailed', { msg: (e as Error).message });
       return 'error';
     } finally {
       if (seq === this.fitSeq) this.fitting = false;
     }
   }
 
-  /** Reset: alle 8 Bänder neutral (PK 0 dB, Q 0.707, Gerätefrequenzen), Preamp und Pegel 0 dB – wird wie jede Änderung gesendet. Undo möglich. */
+  /** Reset: all 8 bands neutral (PK 0 dB, Q 0.707, device frequencies), preamp and level 0 dB – sent like any change. Undoable. */
   resetFlat(): void {
     this.pushHistory();
     this.selectSeq++;
-    this.setCurrent({ name: 'Flach (zurückgesetzt)', origin: 'manual', bands: neutralBands(), preamp: 0, opts: {} });
+    this.setCurrent({ name: t('profile.resetName'), origin: 'manual', bands: neutralBands(), preamp: 0, opts: {} });
     this.settings.level = 0;
     void kvSet('settings', $state.snapshot(this.settings));
     this.changed();
   }
 
-  /** Löscht alle App-Daten auf diesem Gerät/Browser (Profile auf dem DAC bleiben unberührt). */
+  /** Deletes all app data on this device/browser (profiles on the DAC stay untouched). */
   async clearAppData(): Promise<void> {
     await kvClear();
   }
@@ -477,18 +481,19 @@ class AppState {
     if (this.current.origin === 'none' || this.current.origin === 'device') this.current.name = name;
   }
 
-  // ---- Einstellungen -----------------------------------------------------------------------------------------------
+  // ---- Settings --------------------------------------------------------------------------------------------------
 
   setSetting<K extends keyof Settings>(k: K, v: Settings[K]): void {
     this.settings[k] = v;
     void kvSet('settings', $state.snapshot(this.settings));
     if (k === 'theme') this.applyTheme();
+    if (k === 'lang') i18n.set(this.settings.lang);
   }
   private applyTheme(): void {
     if (typeof document !== 'undefined') document.documentElement.dataset.theme = this.settings.theme;
   }
 
-  /** Backup aller eigenen Daten als eine JSON-Datei. */
+  /** Backup of all own data as one JSON file. */
   backup(): string {
     return JSON.stringify({
       app: 'DawnTune', v: 1, exported: new Date().toISOString(),
@@ -498,11 +503,11 @@ class AppState {
   }
   async restore(text: string): Promise<void> {
     const d = JSON.parse(text) as { app?: string; customProfiles?: CustomProfile[]; customTargets?: CustomTarget[]; settings?: Settings; recents?: Recent[] };
-    if (d.app !== 'DawnTune') throw new Error('Keine DawnTune-Sicherung');
+    if (d.app !== 'DawnTune') throw new Error(t('msg.notBackup'));
     if (d.customProfiles) { this.customProfiles = d.customProfiles; await kvSet('customProfiles', d.customProfiles); }
     if (d.customTargets) { this.customTargets = d.customTargets; await kvSet('customTargets', d.customTargets); }
     if (d.recents) { this.recents = d.recents; await kvSet('recents', d.recents); }
-    if (d.settings) { this.settings = { ...this.settings, ...d.settings }; await kvSet('settings', this.settings); this.applyTheme(); }
+    if (d.settings) { this.settings = { ...this.settings, ...d.settings }; await kvSet('settings', this.settings); this.applyTheme(); i18n.set(this.settings.lang); }
   }
 }
 

@@ -1,22 +1,22 @@
-/** Gerätedaten Moondrop Dawn Pro 2, native Variante (Contour `devices/moondrop-dawn-pro-2.json`, `PROTOCOL.md`). */
+/** Device data for the Moondrop Dawn Pro 2, native variant (Contour `devices/moondrop-dawn-pro-2.json`, `PROTOCOL.md`). */
 export const DAWN_PRO_2 = {
   vendorId: 0x35d8,
   productId: 0x011d,
-  /** Exakter USB-Name. `DAWN PRO 2` (mit Leerzeichen) ist die WalkPlay-Variante und wird NICHT gematcht. */
+  /** Exact USB name. `DAWN PRO 2` (with a space) is the WalkPlay variant and is NOT matched. */
   productName: 'DAWN PRO2',
   reportId: 0x4b,
-  /** Payload ohne Report-ID, beide Richtungen (Deskriptor: 63 Byte). */
+  /** Payload without report ID, both directions (descriptor: 63 bytes). */
   payloadBytes: 63,
   bandCount: 8,
-  /** Bank-Tag, den der Hub in Bandframes und im Index-Switch schreibt. */
+  /** Bank tag that the Hub writes in band frames and in the index switch. */
   writableIndex: 7,
-  /** EQ-Indizes, auf denen geschrieben werden darf (Custom-PEQ-Bänke). Testgerät steht auf 9. */
+  /** EQ indexes that may be written (custom PEQ banks). The test device sits on 9. */
   writableIndexes: [7, 9] as readonly number[],
   minFreq: 20,
   maxFreq: 20000,
   minGain: -18,
   maxGain: 12,
-  /** Register-Q-Bereich. Für Shelves gilt intended Q × √2 ∈ [minQ, maxQ]. */
+  /** Register Q range. For shelves, intended Q × √2 ∈ [minQ, maxQ] applies. */
   minQ: 0.1,
   maxQ: 10,
   shelfQScale: Math.SQRT2,
@@ -24,12 +24,12 @@ export const DAWN_PRO_2 = {
   preGainMax: 0,
   globalGainMin: -18,
   globalGainMax: 0,
-  /** Default-Frequenzen der neutralen Bänder (Bank 9 des Testgeräts). */
+  /** Default frequencies of the neutral bands (bank 9 of the test device). */
   defaultFreqs: [20, 60, 200, 600, 1400, 5400, 14000, 20000] as readonly number[],
   neutralQ: 0.707,
 } as const;
 
-/** Pausen nach jedem Frame: max(Contour-Modell, Hub-Mitschnitt) in ms. */
+/** Pauses after each frame: max(Contour model, Hub capture) in ms. */
 export const PACING = {
   select: 160,
   band: 35,

@@ -1,14 +1,14 @@
-/** Zahl- und Byte-Helfer, die exakt dem Verhalten von Contour (Kotlin) bzw. devicePEQ (JS) entsprechen. */
+/** Number and byte helpers that match the behavior of Contour (Kotlin) and devicePEQ (JS) exactly. */
 
-/** devicePEQ/Contour `jsRound`: `floor(x + 0.5)` (JS `Math.round` für positive und negative Hälften). */
+/** devicePEQ/Contour `jsRound`: `floor(x + 0.5)` (JS `Math.round` for positive and negative halves). */
 export function jsRound(x: number): number {
   return Math.floor(x + 0.5);
 }
 
-/** JS ToInt32 bzw. Kotlin `toLong().toInt()`: abschneiden, dann modulo 2^32 als signed. */
+/** JS ToInt32 bzw. Kotlin `toLong().toInt()`: truncate, then modulo 2^32 as signed. */
 export function toInt32(x: number): number {
   const t = Math.trunc(x);
-  // Für |x| < 2^53 exakt: modulo 2^32, dann signed.
+  // Exact for |x| < 2^53: modulo 2^32, then signed.
   const m = ((t % 4294967296) + 4294967296) % 4294967296;
   return m >= 2147483648 ? m - 4294967296 : m;
 }
@@ -35,7 +35,7 @@ export function fromHex(s: string): Uint8Array {
   const parts = s.trim().split(/\s+/).filter(Boolean);
   return Uint8Array.from(parts.map((h) => {
     const v = parseInt(h, 16);
-    if (!Number.isInteger(v) || v < 0 || v > 255) throw new Error(`Ungültiges Hex-Byte "${h}"`);
+    if (!Number.isInteger(v) || v < 0 || v > 255) throw new Error(`Invalid hex byte "${h}"`);
     return v;
   }));
 }

@@ -1,6 +1,10 @@
 # DawnTune – Plan
 
-Verbindliche Spezifikation: `TASK.md`. Dieser Plan wird mit Häkchen fortgeschrieben.
+> **Note (English):** This is the original development plan and progress log, kept in German as it was written.
+> It documents protocol findings, device tests (T1–T6), the profile pipeline and deviations from AutoEq.
+> For usage see the [README](../README.md).
+
+Verbindliche Spezifikation: [`TASK.md`](TASK.md). Dieser Plan wird mit Häkchen fortgeschrieben.
 Referenzen liegen in `./ref` (nicht im Build, per `.gitignore` ausgeschlossen). Bei Abweichungen gilt Contour.
 
 | Referenz | Commit | Lizenz |

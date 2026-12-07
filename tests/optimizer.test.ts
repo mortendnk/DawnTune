@@ -10,12 +10,12 @@ const DB = join(__dirname, '..', 'public', 'db');
 const have = existsSync(join(DB, 'meta.json'));
 const read = <T>(p: string): T => JSON.parse(readFileSync(join(DB, p), 'utf-8')) as T;
 
-describe('Optimierer', () => {
-  it('HS-Grenze = +6.0 dB (wie Pipeline)', () => {
+describe('Optimizer', () => {
+  it('HS limit = +6.0 dB (as in pipeline)', () => {
     expect(HS_MAX_GAIN).toBe(6);
   });
 
-  it('findet ein bekanntes 8-Filter-Profil wieder (RMS < 0.3 dB)', () => {
+  it('recovers a known 8-filter profile (RMS < 0.3 dB)', () => {
     const f = logFreqs(128);
     const truth = [
       { type: 'LS' as const, freq: 105, gain: 3, q: 0.7 }, { type: 'HS' as const, freq: 10000, gain: -2, q: 0.7 },
@@ -30,15 +30,15 @@ describe('Optimierer', () => {
     expect(planFor(r.bands, r.preamp).issues).toEqual([]);
   });
 
-  it('lehnt ungültige Eingaben ab statt NaN zu liefern', () => {
+  it('rejects invalid input instead of returning NaN', () => {
     const f = logFreqs(128);
-    expect(() => fitCurve(f, new Float64Array(64))).toThrow(/passen nicht/);
+    expect(() => fitCurve(f, new Float64Array(64))).toThrow(/do not match/);
     const bad = new Float64Array(128); bad[5] = NaN;
-    expect(() => fitCurve(f, bad)).toThrow(/ungültige/);
-    expect(() => fitProfile(f, new Array(100).fill(0), new Array(128).fill(0))).toThrow(/passen nicht/);
+    expect(() => fitCurve(f, bad)).toThrow(/invalid/);
+    expect(() => fitProfile(f, new Array(100).fill(0), new Array(128).fill(0))).toThrow(/do not match/);
   });
 
-  it.skipIf(!have)('Live-Retarget echter Profile: < 300 ms, sendbar, Qualität wie Pipeline', () => {
+  it.skipIf(!have)('live retarget of real profiles: < 300 ms, sendable, quality as in pipeline', () => {
     const meta = read<DbMeta>('meta.json');
     const f = Float64Array.from(meta.grid);
     const ids = ['c45ce12ffd', 'ef7b21b3b6', 'caf4a3482d']; // DT 700 Pro X: oratory1990, Rtings, Kuulokenurkka
@@ -50,7 +50,7 @@ describe('Optimierer', () => {
       expect(r.ms).toBeLessThan(300);
       expect(planFor(r.bands, r.preamp).issues).toEqual([]);
       expect(r.rms).toBeLessThan(1.0);
-      // EQ-Kurve ähnlich der Pipeline: Antwort der DB-Filter vs. unsere Filter, bis 10 kHz
+      // EQ curve similar to the pipeline: response of the DB filters vs. our filters, up to 10 kHz
       const grid = new FreqGrid(f);
       const db = responseDb(p.filters.map((x) => ({ type: x.type, freq: x.fc, gain: x.gain, q: x.q })), grid);
       const ours = responseDb(r.bands, grid);

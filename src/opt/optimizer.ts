@@ -1,31 +1,31 @@
 /**
- * 8-Filter-Fit für den Dawn Pro 2 (LS 105 Hz S 0.7 + HS 10 kHz S 0.7 + 6 PK), Gerätemodell wie in der Pipeline:
- * Slope-Shelves, Antwort bei 48 kHz, HS-Gain ≤ Q30-Grenze, jeder Filter Q30-geprüft.
+ * 8-filter fit for the Dawn Pro 2 (LS 105 Hz S 0.7 + HS 10 kHz S 0.7 + 6 PK), device model as in the pipeline:
+ * slope shelves, response at 48 kHz, HS gain ≤ Q30 limit, every filter checked for Q30.
  *
- * Ablauf wie AutoEq (vereinfacht): Target (+ Bass-Boost, Tilt) → Fehler auf Mittelwert 100 Hz–10 kHz ausrichten →
- * Glättung (Höhen stärker) → EQ = −Fehler, Boost begrenzt → Startwerte (Shelf-Mittelwerte, PK an den größten
- * Restfehlern) → Levenberg-Marquardt mit Schranken (projiziert), gewichtet 20 Hz–10 kHz stärker.
+ * Procedure as in AutoEq (simplified): target (+ bass boost, tilt) → align error to its mean over 100 Hz–10 kHz →
+ * smoothing (stronger in the treble) → EQ = −error, boost limited → initial values (shelf means, PK at the largest
+ * residual errors) → Levenberg-Marquardt with bounds (projected), weighting 20 Hz–10 kHz more heavily.
  */
 import { autoPreampDb, FreqGrid, q30Violation } from '../core/dsp';
 import type { Band } from '../core/types';
 
 export interface FitOptions {
-  /** Bass-Boost als Low-Shelf 105 Hz auf das Target (dB). */
+  /** Bass boost as a 105 Hz low shelf applied to the target (dB). */
   bassBoost?: number;
-  /** Neigung des Targets in dB/Oktave um 1 kHz. */
+  /** Tilt of the target in dB/octave around 1 kHz. */
   tilt?: number;
-  /** Maximaler Boost der EQ-Kurve (dB), AutoEq-Default 6. */
+  /** Maximum boost of the EQ curve (dB), AutoEq default 6. */
   maxGain?: number;
-  /** Maximaler Boost oberhalb 8 kHz (dB); undefined = wie maxGain. */
+  /** Maximum boost above 8 kHz (dB); undefined = same as maxGain. */
   trebleMaxGain?: number;
 }
 
 export interface FitResult {
   bands: Band[];
   preamp: number;
-  /** Gewichteter RMS-Fehler gegen die EQ-Kurve bis 10 kHz (dB). */
+  /** Weighted RMS error against the EQ curve up to 10 kHz (dB). */
   rms: number;
-  /** Die angestrebte EQ-Kurve auf dem Gitter. */
+  /** The target EQ curve on the grid. */
   eq: number[];
   ms: number;
 }
@@ -43,7 +43,7 @@ function maxFeasibleGain(type: 'HS' | 'LS' | 'PK', fc: number, q: number): numbe
 }
 export const HS_MAX_GAIN = maxFeasibleGain('HS', HS_FC, SHELF_S);
 
-// ---- schnelle Bandantwort auf festem Gitter ---------------------------------------------------------------------
+// ---- fast band response on a fixed grid -------------------------------------------------------------------------
 
 function bandInto(type: Band['type'], fc: number, gain: number, q: number, grid: FreqGrid, out: Float64Array, sign = 1): void {
   const fs = grid.fs;
@@ -73,9 +73,9 @@ function bandInto(type: Band['type'], fc: number, gain: number, q: number, grid:
   }
 }
 
-// ---- EQ-Kurve ---------------------------------------------------------------------------------------------------
+// ---- EQ curve ---------------------------------------------------------------------------------------------------
 
-/** Gleitender Mittelwert im Log-Frequenzraum, Fensterbreite in Oktaven. */
+/** Moving average in log-frequency space, window width in octaves. */
 function smoothOct(f: Float64Array, y: Float64Array, octaves: number): Float64Array {
   const out = new Float64Array(y.length);
   const half = octaves / 2;
@@ -98,12 +98,12 @@ export function equalizationCurve(freqs: Float64Array, measurement: ArrayLike<nu
   if (opts.tilt) for (let i = 0; i < n; i++) t[i] = (t[i] as number) + opts.tilt * Math.log2((freqs[i] as number) / 1000);
   const err = new Float64Array(n);
   for (let i = 0; i < n; i++) err[i] = (measurement[i] as number) - (t[i] as number);
-  // Ausrichten: Mittelwert 100 Hz–10 kHz = 0 (AutoEq min_mean_error)
+  // Align: mean over 100 Hz–10 kHz = 0 (AutoEq min_mean_error)
   let s = 0, k = 0;
   for (let i = 0; i < n; i++) if ((freqs[i] as number) >= 100 && (freqs[i] as number) <= 10000) { s += err[i] as number; k++; }
   const mean = k ? s / k : 0;
   for (let i = 0; i < n; i++) err[i] = (err[i] as number) - mean;
-  // Glättung: 1/6 Oktave normal, 2 Oktaven in den Höhen, Übergang 6–8 kHz (sigmoid wie AutoEq)
+  // Smoothing: 1/6 octave normally, 2 octaves in the treble, transition 6–8 kHz (sigmoid as in AutoEq)
   const normal = smoothOct(freqs, err, 1 / 6);
   const treble = smoothOct(freqs, err, 2);
   const eq = new Float64Array(n);
@@ -156,7 +156,7 @@ function respond(v: Float64Array, grid: FreqGrid, out: Float64Array): void {
   for (const b of vecToBands(v)) bandInto(b.type, b.freq, b.gain, b.q, grid, out);
 }
 
-/** Startwerte wie AutoEq: Filter nacheinander, jeweils auf den Rest. */
+/** Initial values as in AutoEq: filters one after another, each on the remainder. */
 function initParams(freqs: Float64Array, eq: Float64Array, grid: FreqGrid): Float64Array {
   const n = eq.length;
   const rest = Float64Array.from(eq);
@@ -182,7 +182,7 @@ function initParams(freqs: Float64Array, eq: Float64Array, grid: FreqGrid): Floa
       if (a > bv) { bv = a; bi = i; }
     }
     const g = rest[bi] as number;
-    // Halbwertsbreite → Q
+    // half-power bandwidth → Q
     let lo = bi, hi = bi;
     while (lo > 0 && Math.abs(rest[lo] as number) > Math.abs(g) / 2 && Math.sign(rest[lo] as number) === Math.sign(g)) lo--;
     while (hi < n - 1 && Math.abs(rest[hi] as number) > Math.abs(g) / 2 && Math.sign(rest[hi] as number) === Math.sign(g)) hi++;
@@ -198,7 +198,7 @@ function initParams(freqs: Float64Array, eq: Float64Array, grid: FreqGrid): Floa
   return v;
 }
 
-/** Löst (JᵀWJ + λ diag) δ = JᵀW r per Gauß-Elimination. */
+/** Solves (JᵀWJ + λ diag) δ = JᵀW r by Gaussian elimination. */
 function solve(A: Float64Array[], b: Float64Array): Float64Array | null {
   const n = b.length;
   const M = A.map((row, i) => { const r = new Float64Array(n + 1); r.set(row); r[n] = b[i] as number; return r; });
@@ -230,7 +230,7 @@ function cost(v: Float64Array, eq: Float64Array, w: Float64Array, grid: FreqGrid
   return s;
 }
 
-/** Rundet auf Registerauflösung (ganze Hz, Q 0.01, Gain 0.1 dB) und senkt Gains ab, bis jeder Filter Q30-kodierbar ist. */
+/** Rounds to register resolution (whole Hz, Q 0.01, gain 0.1 dB) and lowers gains until every filter is Q30-encodable. */
 export function finalizeBands(bands: Band[]): Band[] {
   return bands.map((b) => {
     const r: Band = { type: b.type, freq: Math.round(b.freq), q: Math.round(b.q * 100) / 100, gain: Math.round(b.gain * 10) / 10 };
@@ -239,11 +239,11 @@ export function finalizeBands(bands: Band[]): Band[] {
   });
 }
 
-/** Fit gegen eine fertige EQ-Kurve. */
+/** Fit against a finished EQ curve. */
 export function fitCurve(freqs: Float64Array, eq: Float64Array, maxIter = 60): FitResult {
   const t0 = performance.now();
-  if (freqs.length !== eq.length || freqs.length < 8) throw new Error(`Raster (${freqs.length}) und EQ-Kurve (${eq.length}) passen nicht zusammen`);
-  if (!eq.every(Number.isFinite) || !freqs.every((f) => Number.isFinite(f) && f > 0)) throw new Error('EQ-Kurve enthält ungültige Werte');
+  if (freqs.length !== eq.length || freqs.length < 8) throw new Error(`Grid (${freqs.length}) and EQ curve (${eq.length}) do not match`);
+  if (!eq.every(Number.isFinite) || !freqs.every((f) => Number.isFinite(f) && f > 0)) throw new Error('EQ curve contains invalid values');
   const grid = new FreqGrid(freqs);
   const w = weights(freqs);
   const n = eq.length;
@@ -298,22 +298,22 @@ export function fitCurve(freqs: Float64Array, eq: Float64Array, maxIter = 60): F
     if (!improved) break;
   }
   const bands = finalizeBands(vecToBands(v));
-  if (!bands.every((b) => [b.freq, b.gain, b.q].every(Number.isFinite))) throw new Error('Fit lieferte ungültige Werte');
-  // RMS bis 10 kHz mit den finalen (gerundeten) Bändern
+  if (!bands.every((b) => [b.freq, b.gain, b.q].every(Number.isFinite))) throw new Error('Fit produced invalid values');
+  // RMS up to 10 kHz with the final (rounded) bands
   buf.fill(0);
   for (const b of bands) bandInto(b.type, b.freq, b.gain, b.q, grid, buf);
   let s = 0, k = 0;
   for (let i = 0; i < n; i++) if ((freqs[i] as number) <= 10000) { const d = (buf[i] as number) - (eq[i] as number); s += d * d; k++; }
-  // Reihenfolge: LS, HS, PK nach Frequenz
+  // order: LS, HS, PK by frequency
   const pks = bands.slice(2).sort((a, b) => a.freq - b.freq);
   const out = [bands[0] as Band, bands[1] as Band, ...pks];
   return { bands: out, preamp: autoPreampDb(out), rms: Math.sqrt(s / k), eq: Array.from(eq), ms: performance.now() - t0 };
 }
 
-/** Messung + Target → 8 Filter. */
+/** Measurement + target → 8 filters. */
 export function fitProfile(freqs: Float64Array, measurement: ArrayLike<number>, target: ArrayLike<number>, opts: FitOptions = {}): FitResult {
   const t0 = performance.now();
-  if (measurement.length !== freqs.length || target.length !== freqs.length) throw new Error(`Messung (${measurement.length}) / Target (${target.length}) passen nicht zum Raster (${freqs.length})`);
+  if (measurement.length !== freqs.length || target.length !== freqs.length) throw new Error(`Measurement (${measurement.length}) / target (${target.length}) do not match the grid (${freqs.length})`);
   const r = fitCurve(freqs, equalizationCurve(freqs, measurement, target, opts));
   return { ...r, ms: performance.now() - t0 };
 }

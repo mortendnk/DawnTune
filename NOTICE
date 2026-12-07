@@ -1,9 +1,8 @@
 DawnTune
-Lokaler EQ-Controller für den Moondrop Dawn Pro 2.
+Local EQ controller for the Moondrop Dawn Pro 2.
 
-Dieses Produkt enthält Protokoll-Logik, Biquad-Berechnung und Testvektoren, die aus Contour
-(https://github.com/Chronosauros/contour, Commit 95d592df1f6985991ecfed86470525f3b48b6a79)
-nach TypeScript bzw. Kotlin portiert wurden:
+This product includes protocol logic, biquad calculation and test vectors ported to TypeScript and Kotlin from Contour
+(https://github.com/Chronosauros/contour, commit 95d592df1f6985991ecfed86470525f3b48b6a79):
 
   Contour
   Copyright 2026 Chronosaur
@@ -13,9 +12,9 @@ nach TypeScript bzw. Kotlin portiert wurden:
   devicePEQ (https://github.com/jeromeof/devicePEQ), commit 0617f382e76629792a5933e6933e4b396a756a93,
   Copyright 2024 Jerome O'Flaherty, licensed under the 0BSD licence.
 
-Die Profil-Datenbank wird aus AutoEq erzeugt (https://github.com/jaakkopasanen/AutoEq,
-Commit 7ae0f56d53074872b028649617a22bbb4232feb7), Copyright (c) 2018-2022 Jaakko Pasanen, MIT-Lizenz.
-Die Messdaten stammen von den in der App jeweils genannten Quellen (oratory1990, crinacle, Rtings u. a.).
+The profile database is generated from AutoEq (https://github.com/jaakkopasanen/AutoEq,
+commit 7ae0f56d53074872b028649617a22bbb4232feb7), Copyright (c) 2018-2022 Jaakko Pasanen, MIT License.
+The measurement data comes from the sources named in the app (oratory1990, crinacle, Rtings and others).
 
-Moondrop, Dawn Pro 2, MOONDROP Hub und alle anderen Produktnamen sind Marken ihrer Inhaber.
-DawnTune ist inoffiziell und mit keinem davon verbunden.
+Moondrop, Dawn Pro 2, MOONDROP Hub and all other product names are trademarks of their respective owners.
+DawnTune is unofficial and not affiliated with any of them.

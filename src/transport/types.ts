@@ -1,12 +1,12 @@
 /**
- * Plattformneutraler HID-Transport. Desktop = WebHID, Android = Capacitor-Plugin (Kotlin), Entwicklung = Mock.
- * Payloads sind OHNE Report-ID. Jede Implementierung MUSS vor dem Senden {@link guardAndPad} aufrufen.
+ * Platform-neutral HID transport. Desktop = WebHID, Android = Capacitor plugin (Kotlin), development = mock.
+ * Payloads are WITHOUT report ID. Every implementation MUST call {@link guardAndPad} before sending.
  */
 export interface DeviceInfo {
   vendorId: number;
   productId: number;
   productName: string;
-  /** Lesbare Beschreibung der HID-Collections (für Abschnitt 0 / Debug). */
+  /** Readable description of the HID collections (for section 0 / debug). */
   collections: string[];
   variant: 'native' | 'walkplay' | 'unknown';
 }
@@ -18,16 +18,16 @@ export interface HidTransport {
   readonly info: DeviceInfo;
   open(): Promise<void>;
   send(reportId: number, payload: Uint8Array): Promise<void>;
-  /** Registriert einen Empfänger für Input-Reports; gibt eine Abmeldefunktion zurück. */
+  /** Registers a receiver for input reports; returns an unsubscribe function. */
   onReport(cb: ReportListener): () => void;
   close(): Promise<void>;
-  /** Wird aufgerufen, wenn das Gerät verschwindet (Abziehen). */
+  /** Called when the device disappears (unplugged). */
   onDisconnect?(cb: () => void): () => void;
 }
 
 /**
- * Adapter für die WalkPlay-Variante (`DAWN PRO 2` mit Leerzeichen, SchemeNo15). Nur Schnittstelle, nicht implementiert
- * (TASK.md Abschnitt 0). Ein späterer Adapter liefert eigene Codec-Funktionen und eine eigene Allowlist.
+ * Adapter for the WalkPlay variant (`DAWN PRO 2` with a space, SchemeNo15). Interface only, not implemented
+ * (docs/TASK.md section 0). A later adapter would provide its own codec functions and its own allowlist.
  */
 export interface ProtocolAdapter {
   readonly id: 'moondrop-native' | 'walkplay-scheme15';

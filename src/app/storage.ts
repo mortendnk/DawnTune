@@ -1,4 +1,4 @@
-/** Minimaler Key-Value-Speicher auf IndexedDB (ein Store). Fällt still auf Speicher im RAM zurück, wenn IDB fehlt. */
+/** Minimal key-value store on IndexedDB (one store). Silently falls back to in-memory storage when IDB is missing. */
 const DB_NAME = 'dawntune';
 const STORE = 'kv';
 
@@ -37,7 +37,7 @@ export async function kvSet(key: string, value: unknown): Promise<void> {
   await tx('readwrite', (s) => s.put(JSON.parse(JSON.stringify(value)) as unknown, key));
 }
 
-/** Löscht alle gespeicherten App-Daten (eigene Profile/Targets, Recents, Einstellungen, letztes Profil). */
+/** Deletes all stored app data (custom profiles/targets, recents, settings, last profile). */
 export async function kvClear(): Promise<void> {
   const db = await open();
   if (!db) { memory.clear(); return; }

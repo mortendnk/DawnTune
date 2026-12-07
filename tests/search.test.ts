@@ -9,37 +9,37 @@ const path = join(__dirname, '..', 'public', 'db', 'index.json');
 const have = existsSync(path);
 
 describe('editDistance', () => {
-  it('zählt Vertauschung als 1', () => {
+  it('counts a transposition as 1', () => {
     expect(editDistance('sennheiser', 'sennhiesr', 3)).toBe(2);
     expect(editDistance('hd', 'hd', 1)).toBe(0);
     expect(editDistance('blessing', 'blesing', 1)).toBe(1);
   });
 });
 
-describe.skipIf(!have)('Suche über die echte DB', () => {
+describe.skipIf(!have)('search over the real DB', () => {
   const models = have ? groupIndex(JSON.parse(readFileSync(path, 'utf-8')) as DbIndexFile) : [];
   const idx = new SearchIndex(models);
   const top = (q: string, n = 5) => idx.search(q, n).map((m) => m.display);
 
-  it('„dt 700“ findet DT 700 Pro X mit drei Varianten', () => {
+  it('"dt 700" finds DT 700 Pro X with three variants', () => {
     const r = idx.search('dt 700', 10);
     const m = r.find((x) => x.display === 'Beyerdynamic DT 700 Pro X');
     expect(m).toBeDefined();
     expect(m!.profiles).toHaveLength(3);
     expect(m!.profiles[0]!.source).toBe('oratory1990');
   });
-  it('ohne Leerzeichen und mit Tippfehlern', () => {
+  it('without spaces and with typos', () => {
     expect(top('hd650')).toContain('Sennheiser HD 650');
     expect(top('sennhaiser hd 650')).toContain('Sennheiser HD 650');
     expect(top('blesing 2')).toContain('Moondrop Blessing 2');
     expect(top('dt700pro')).toContain('Beyerdynamic DT 700 Pro X');
   });
-  it('gruppiert nach Formfaktor', () => {
+  it('groups by form factor', () => {
     const g = groupByForm(idx.search('moondrop', 40));
     expect(g.length).toBeGreaterThanOrEqual(1);
     expect(g.every((x) => x.items.every((i) => i.form === x.form))).toBe(true);
   });
-  it('ist schnell genug für jeden Tastendruck', () => {
+  it('is fast enough for every keystroke', () => {
     const t = performance.now();
     for (const q of ['s', 'se', 'sen', 'senn', 'sennh', 'hd 6', 'hd 60', 'hd 600']) idx.search(q);
     expect((performance.now() - t) / 8).toBeLessThan(30);

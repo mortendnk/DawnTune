@@ -1,9 +1,10 @@
 <script lang="ts">
   /**
-   * Frequenzgang: Messung (grau), Target (gestrichelt), Ergebnis (Akzent), EQ-Kurve (dünn).
-   * Bänder als Punkte ziehbar (Freq/Gain), Mausrad bzw. Zwei-Finger-Pinch = Q.
+   * Frequency response: measurement (grey), target (dashed), result (accent), EQ curve (thin).
+   * Bands draggable as points (freq/gain), mouse wheel or two-finger pinch = Q.
    */
   import { app } from '../app/state.svelte';
+  import { t } from '../i18n/index.svelte';
   import { FreqGrid, logFreqs, responseDb, addBandDb } from '../core/dsp';
   import type { Band } from '../core/types';
   import { resample } from '../io/import';
@@ -25,7 +26,7 @@
 
   const eq = $derived(responseDb(app.current.bands, grid));
 
-  /** Messung/Target auf das Anzeigegitter, Target auf Mittelwert 100 Hz–10 kHz der Messung ausgerichtet. */
+  /** Measurement/target on the display grid; the target is aligned to the measurement mean over 100 Hz–10 kHz. */
   const curves = $derived.by(() => {
     const c = app.current;
     if (!c.measurement || !app.grid.length) return null;
@@ -75,7 +76,7 @@
   // ---- Interaktion ----------------------------------------------------------------------------------------------
   let svg: SVGSVGElement | undefined = $state();
   let drag: { i: number; id: number; moved: boolean } | null = null;
-  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- reine Gestenverwaltung, nicht reaktiv
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- pure gesture bookkeeping, not reactive
   const pointers = new Map<number, { x: number; y: number }>();
   let pinch: { d0: number; q0: number } | null = null;
 
@@ -88,7 +89,7 @@
     e.stopPropagation();
     e.preventDefault();
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    // Zweiter Finger: Pinch auf das bereits gewählte Band, nicht auf das unter dem zweiten Finger
+    // Second finger: pinch applies to the already selected band, not the one under the second finger
     if (pointers.size === 2) { startPinch(); return; }
     app.selected = i;
     drag = { i, id: e.pointerId, moved: false };
@@ -118,7 +119,7 @@
     if (!drag || e.pointerId !== drag.id) return;
     const { px, py } = local(e);
     const b = app.current.bands[drag.i];
-    if (!drag.moved) { drag.moved = true; app.beginEdit(); } // Undo-Punkt erst bei echter Bewegung
+    if (!drag.moved) { drag.moved = true; app.beginEdit(); } // undo point only on real movement
     if (!b) return;
     const patch: Partial<Band> = { freq: fOfX(px) };
     if (b.type !== 'LP' && b.type !== 'HP') patch.gain = dbOfY(py);
@@ -135,7 +136,7 @@
 
   let wheelTimer: ReturnType<typeof setTimeout> | null = null;
   const WHEEL_RADIUS = 40;
-  /** Mausrad = Q, aber nur nahe einem Bandpunkt (sonst normal scrollen). Während einer Rad-Geste bleibt das Band gewählt. */
+  /** Mouse wheel = Q, but only near a band point (otherwise scroll normally). The band stays selected during a wheel gesture. */
   function onWheel(e: WheelEvent) {
     let i = wheelTimer ? app.selected : -1;
     if (i < 0) {
@@ -156,7 +157,7 @@
     app.setBand(i, { q: b.q * factor }, false);
     wheelTimer = setTimeout(() => { wheelTimer = null; app.commit(); }, 350);
   }
-  // nicht-passiv registrieren, damit preventDefault das Seiten-Scrollen verhindert
+  // register non-passive so preventDefault stops page scrolling
   $effect(() => {
     const el = svg;
     if (!el) return;
@@ -171,7 +172,7 @@
     {width}
     {height}
     role="application"
-    aria-label="Frequenzgang mit ziehbaren Bändern"
+    aria-label={t('curve.aria')}
     onpointerdown={onBgDown}
     onpointermove={onMove}
     onpointerup={onUp}
@@ -209,7 +210,7 @@
         class:active={i === app.selected}
         transform="translate({hx},{hy})"
         role="slider"
-        aria-label="Band {i + 1}"
+        aria-label={t('curve.band', { n: i + 1 })}
         aria-valuenow={b.freq}
         tabindex="-1"
         onpointerdown={(e) => onHandleDown(e, i)}
@@ -222,10 +223,10 @@
   </svg>
   {#if curves}
     <div class="legend">
-      <span><i class="l meas"></i>Messung</span>
-      {#if curves.t}<span><i class="l target"></i>Target</span>{/if}
-      <span><i class="l result"></i>Ergebnis</span>
-      <span><i class="l eq"></i>EQ</span>
+      <span><i class="l meas"></i>{t('curve.measurement')}</span>
+      {#if curves.t}<span><i class="l target"></i>{t('curve.target')}</span>{/if}
+      <span><i class="l result"></i>{t('curve.result')}</span>
+      <span><i class="l eq"></i>{t('curve.eq')}</span>
     </div>
   {/if}
 </div>

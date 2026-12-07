@@ -1,11 +1,11 @@
-/** Datei speichern und Text kopieren – im Browser per Download/Clipboard-API, in der Android-App per Teilen-Dialog und nativer Zwischenablage. */
+/** Save files and copy text – in the browser via download/Clipboard API, in the Android app via the share sheet and the native clipboard. */
 import { Capacitor } from '@capacitor/core';
 
 export async function saveText(filename: string, text: string, mime = 'text/plain'): Promise<void> {
   if (Capacitor.isNativePlatform()) {
     const [{ Filesystem, Directory, Encoding }, { Share }] = await Promise.all([import('@capacitor/filesystem'), import('@capacitor/share')]);
     const res = await Filesystem.writeFile({ path: filename, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 });
-    await Share.share({ title: filename, files: [res.uri], dialogTitle: 'Speichern oder teilen' });
+    await Share.share({ title: filename, files: [res.uri], dialogTitle: 'Save or share' });
     return;
   }
   const a = document.createElement('a');

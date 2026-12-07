@@ -1,12 +1,12 @@
 /**
- * Biquad-Mathematik.
+ * Biquad math.
  *
- * - {@link scaledCoefficients}/{@link designCoefficientBytes}: die Bytes, die ins Gerät gehen. Exakte Portierung von
- *   Contour `WalkPlay.scaledCoefficients`/`computeIir` (= devicePEQ `computeIIRFilter`), RBJ bei 96 kHz,
- *   Shelves in der Slope-Form (S = Q), LP/HP als reine RBJ-Pässe.
- * - {@link biquad}/{@link responseDb}: Anzeige und Optimierer, gleiche Formeln, wählbare Abtastrate.
- *   Contour hat gemessen, dass der Dawn Pro 2 die Register bei der Stream-Rate spielt (48 kHz-Messung passt,
- *   96 kHz verfehlt den LP um 10.8 dB) – daher Default 48 kHz für die Anzeige.
+ * - {@link scaledCoefficients}/{@link designCoefficientBytes}: the bytes that go to the device. Exact port of
+ *   Contour `WalkPlay.scaledCoefficients`/`computeIir` (= devicePEQ `computeIIRFilter`), RBJ at 96 kHz,
+ *   shelves in the slope form (S = Q), LP/HP as plain RBJ passes.
+ * - {@link biquad}/{@link responseDb}: display and optimizer, same formulas, selectable sample rate.
+ *   Contour measured that the Dawn Pro 2 plays the registers at the stream rate (a 48 kHz measurement fits,
+ *   96 kHz misses the LP by 10.8 dB), hence the 48 kHz default for display.
  */
 import { jsRound, toInt32 } from './num';
 import type { Band, FilterTypeName } from './types';
@@ -19,7 +19,7 @@ const TWO_PI = 6.283185307179586;
 
 export class EncodeError extends Error {}
 
-/** 2^30 × [b0, b1, b2, −a1, −a2] / a0 (noch nicht gerundet). */
+/** 2^30 × [b0, b1, b2, −a1, −a2] / a0 (not yet rounded). */
 export function scaledCoefficients(freq: number, gainDb: number, q: number, type: FilterTypeName, rateHz = DESIGN_FS): number[] {
   const code = FilterType[type];
   const a = Math.sqrt(Math.pow(10, gainDb / 20));
@@ -56,24 +56,24 @@ export function scaledCoefficients(freq: number, gainDb: number, q: number, type
 
 const COEFF_NAMES = ['b0', 'b1', 'b2', '-a1', '-a2'];
 
-/** Rundung wie devicePEQ: b0..b2 mit floor(x+0.5), −a1/−a2 mit −floor(−x+0.5). */
+/** Rounding like devicePEQ: b0..b2 with floor(x+0.5), −a1/−a2 with −floor(−x+0.5). */
 function roundCoeff(i: number, v: number): number {
   return i < 3 ? jsRound(v) : -jsRound(-v);
 }
 
-/** Grund, warum diese Werte nicht als signed Q30 kodierbar sind, sonst null. */
+/** Reason why these values cannot be encoded as signed Q30, otherwise null. */
 export function q30Violation(freq: number, gainDb: number, q: number, type: FilterTypeName, rateHz = DESIGN_FS): string | null {
   const values = scaledCoefficients(freq, gainDb, q, type, rateHz);
   for (let i = 0; i < values.length; i++) {
     const v = values[i] as number;
-    if (!Number.isFinite(v)) return 'Biquad hat keine endliche/reelle Lösung';
+    if (!Number.isFinite(v)) return 'Biquad has no finite/real solution';
     const k = roundCoeff(i, v);
-    if (!(k >= -2147483648 && k <= 2147483647)) return `Koeffizient ${COEFF_NAMES[i]}=${k} passt nicht in signed Q30`;
+    if (!(k >= -2147483648 && k <= 2147483647)) return `Coefficient ${COEFF_NAMES[i]}=${k} does not fit in signed Q30`;
   }
   return null;
 }
 
-/** Die 20 Koeffizientenbytes (5 × int32 LE, Q30). Wirft {@link EncodeError} bei Überlauf oder ohne reelle Lösung. */
+/** The 20 coefficient bytes (5 × int32 LE, Q30). Throws {@link EncodeError} on overflow or without a real solution. */
 export function designCoefficientBytes(freq: number, gainDb: number, q: number, type: FilterTypeName, rateHz = DESIGN_FS): Uint8Array {
   const violation = q30Violation(freq, gainDb, q, type, rateHz);
   if (violation) throw new EncodeError(violation);
@@ -89,11 +89,11 @@ export function designCoefficientBytes(freq: number, gainDb: number, q: number, 
   return out;
 }
 
-// ---- Anzeige / Optimierer ----------------------------------------------------------------------------------------
+// ---- Display / optimizer ----------------------------------------------------------------------------------------
 
 export interface Biquad { b0: number; b1: number; b2: number; a1: number; a2: number }
 
-/** Normierter Biquad (a0 = 1) eines Bandes; null, wenn er keine endliche Antwort hat. */
+/** Normalized biquad (a0 = 1) of a band; null if it has no finite response. */
 export function biquad(band: Band, fs = DISPLAY_FS): Biquad | null {
   const v = scaledCoefficients(band.freq, band.gain, band.q, band.type, fs).map((x) => x / Q30);
   if (!v.every(Number.isFinite)) return null;
@@ -108,7 +108,7 @@ export function logFreqs(n: number, fMin = 20, fMax = 20000): Float64Array {
   return out;
 }
 
-/** Log-Gitter mit vorberechnetem cos(w), cos(2w). */
+/** Log grid with precomputed cos(w), cos(2w). */
 export class FreqGrid {
   readonly cosW: Float64Array;
   readonly cos2W: Float64Array;
@@ -119,7 +119,7 @@ export class FreqGrid {
   get size(): number { return this.freqs.length; }
 }
 
-/** Addiert den Betragsgang eines Bandes (dB) auf `out`. Gibt false zurück, wenn das Band nicht berechenbar ist. */
+/** Adds the magnitude response of a band (dB) onto `out`. Returns false if the band cannot be computed. */
 export function addBandDb(band: Band, grid: FreqGrid, out: Float64Array): boolean {
   const q = biquad(band, grid.fs);
   if (!q) return false;
@@ -143,7 +143,7 @@ export function responseDb(bands: readonly Band[], grid: FreqGrid): Float64Array
   return out;
 }
 
-/** Auto-Preamp: −max(positive Summenkurve), auf 0.1 dB nach unten gerundet (leiser, nie lauter). */
+/** Auto preamp: −max(positive sum curve), rounded down to 0.1 dB (quieter, never louder). */
 export function autoPreampDb(bands: readonly Band[], grid = new FreqGrid(logFreqs(1024))): number {
   const r = responseDb(bands, grid);
   let max = 0;

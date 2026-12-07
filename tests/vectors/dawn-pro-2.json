@@ -1,5 +1,5 @@
 {
- "_source": "Contour 95d592d (Apache-2.0): android/core/src/test/resources/bench/dawn-pro-2-read-103434.log (Dawn Pro 2, FW 1.5, 21.10.2026) und NativeFamilyTest.kt hubFlatWriteCfg (MOONDROP Hub Beta 1.6.5 Write Cfg, 24.10.2026). Hex inkl. Report-ID 0x4B bei readLog, ohne Report-ID bei hubWriteCfg.",
+ "_source": "Contour 95d592d (Apache-2.0): android/core/src/test/resources/bench/dawn-pro-2-read-103434.log (Dawn Pro 2, FW 1.5, 21.10.2026) and NativeFamilyTest.kt hubFlatWriteCfg (MOONDROP Hub Beta 1.6.5 Write Cfg, 24.10.2026). Hex including report ID 0x4B for readLog, without report ID for hubWriteCfg.",
  "readLog": [
   {
    "tx": "4b 80 0f 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
@@ -208,5 +208,5 @@
    "q": 0.707
   }
  ],
- "_intended": "hubIntendedBands/readLogIntendedBands: Eingabewerte, aus denen Hub bzw. Ger\u00e4t die gespeicherten Koeffizienten berechnet haben (f64, RBJ, 96 kHz, ungerundetes Q). Per Suche ermittelt, bit-genau."
+ "_intended": "hubIntendedBands/readLogIntendedBands: input values from which the Hub or the device computed the stored coefficients (f64, RBJ, 96 kHz, unrounded Q). Found by search, bit-exact."
 }

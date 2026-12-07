@@ -1,4 +1,4 @@
-/** Filtertypen mit den nativen Codes des Dawn Pro 2 (Contour `MoondropCatalog.TYPES`). */
+/** Filter types with the native codes of the Dawn Pro 2 (Contour `MoondropCatalog.TYPES`). */
 export const FilterType = {
   LS: 1,
   PK: 2,
@@ -19,8 +19,8 @@ export function isPass(t: FilterTypeName): boolean {
 }
 
 /**
- * Ein Band in der Absicht des Nutzers ("intended domain"): Q ist das gespielte Q.
- * Bei Shelves ist Q die Slope S der RBJ-Slope-Form; das Register erhält Q × √2.
+ * A band as the user intends it ("intended domain"): Q is the Q that is actually played.
+ * For shelves, Q is the slope S of the RBJ slope form; the register receives Q × √2.
  */
 export interface Band {
   type: FilterTypeName;

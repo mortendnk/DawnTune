@@ -1,19 +1,25 @@
 # DawnTune
 
-Lokaler EQ-Controller für den **Moondrop Dawn Pro 2** (USB `35D8:011D`, Name `DAWN PRO2`): 8-Band-PEQ lesen und schreiben, Pre-Gain, eingebaute Profil-Datenbank (alle AutoEq-Modelle, auf 8 Filter neu optimiert), eigene Target-Kurven mit Live-Retarget. Kein Account, keine Cloud, kein Backend.
+**English** · [Deutsch](README.de.md)
 
-Eine Codebasis (TypeScript, Svelte 5) für zwei Ziele:
+Local EQ controller for the **Moondrop Dawn Pro 2** USB DAC/amp (USB `35D8:011D`, product name `DAWN PRO2`): read and write the 8-band PEQ and pre-gain, a built-in headphone profile database (every AutoEq model, re-optimized for the device's 8 filters), and custom target curves with live retargeting. No account, no cloud, no backend: everything runs on your machine.
 
-- **Desktop:** Web-App mit WebHID in Chrome oder Edge, als PWA installierbar
-- **Android:** Capacitor-App mit eigenem Kotlin-USB-Plugin
+One codebase (TypeScript, Svelte 5) for two targets:
 
-> Die Variante `DAWN PRO 2` (mit Leerzeichen, WalkPlay-Protokoll) wird erkannt, aber nicht unterstützt.
+- **Desktop:** web app using WebHID in Chrome or Edge, installable as a PWA
+- **Android:** Capacitor app with its own Kotlin USB plugin
+
+The UI is available in English and German. It follows the browser language, and you can switch it with the **EN/DE** button at the top right.
+
+> The `DAWN PRO 2` variant (with a space, WalkPlay protocol) is detected but not supported.
+>
+> DawnTune is an unofficial project and is not affiliated with Moondrop. Use it at your own risk; see [Safety](#safety).
 
 ---
 
-## Desktop starten (Windows, Chrome/Edge)
+## Desktop (Windows/macOS/Linux, Chrome or Edge)
 
-Voraussetzung: Node.js 22 oder neuer.
+Requirement: Node.js 22 or newer.
 
 ```bash
 npm install
@@ -23,40 +29,39 @@ npm install
 npm run dev
 ```
 
-Dann <http://localhost:5173> in **Chrome oder Edge** öffnen (WebHID braucht einen Secure Context; `localhost` zählt).
+Then open <http://localhost:5173> in **Chrome or Edge**. WebHID needs a secure context, and `localhost` counts as one.
 
-1. Dawn Pro 2 einstecken, einmal **„Gerät koppeln“** klicken und im Dialog den Moondrop-Eintrag wählen. Danach verbindet die App bei jedem Start automatisch.
-2. Am Gerät **Custom-EQ aktivieren**: beide Lautstärketasten 2 s halten, bis die LED orange leuchtet. Nach jedem Einstecken ist es laut Moondrop wieder aus.
-3. Kopfhörer tippen (z. B. `dt 700`), **Enter**. Das Profil wird nach 400 ms gesendet und zurückgelesen. Grüner Punkt oben = „auf Gerät = angezeigt“.
+1. Plug in the Dawn Pro 2, click **"Pair device"** once and pick the Moondrop entry in the dialog. After that the app connects automatically on every start.
+2. **Enable custom EQ on the device:** hold both volume buttons for 2 s until the LED turns orange. According to Moondrop it resets after every replug.
+3. Type a headphone name (e.g. `dt 700`) and press **Enter**. The profile is sent after 400 ms and read back. A green dot at the top means "on device = displayed".
 
-Ohne Gerät: **„Mock“** startet ein simuliertes Gerät.
+No device at hand? **"Mock"** starts a simulated device.
 
-**Pegel:** Der große Regler senkt den Pegel digital über den Pre-Gain des Geräts. Beim Ziehen wirkt er sofort; 1,5 s nach dem Loslassen wird einmal gespeichert, damit er ein Abstecken überlebt.
+**Level:** the large slider lowers the level digitally via the device's pre-gain. While you drag it, the change takes effect immediately. 1.5 s after you release it, the level is saved once so it survives unplugging.
 
-**Zurücksetzen:** „Zurücksetzen“ im Profilbereich stellt alle Bänder auf 0 dB, Preamp und Pegel auf 0 dB und schreibt das aufs Gerät (rückgängig mit Strg+Z). „App-Daten löschen“ im ⌗-Panel entfernt eigene Profile, Targets, Verlauf und Einstellungen.
+**Reset:** "Reset" in the profile panel sets all bands, the preamp and the level to 0 dB and writes that to the device (undo with Ctrl+Z). "Clear app data" in the debug panel (⌗) removes custom profiles, targets, history and settings.
 
-**Custom-EQ:** Ob er aktiv ist (LED orange), kann die App nicht auslesen, und nach jedem Einstecken ist er aus. Die Statuszeile erinnert daran („LED orange?“).
+**Custom EQ state:** the app cannot read whether custom EQ is active (LED orange), and the device turns it off after every replug. The status bar reminds you of this ("LED orange?").
 
-### Auf einem Heimserver betreiben (Proxmox-LXC)
+### Self-hosting on a home server (Proxmox LXC)
 
-Ein Befehl vom PC (baut, kopiert, legt den Container an bzw. aktualisiert ihn):
+One command from your PC builds the app, copies it to the host and creates the container. Run it once with `CREATE=1`:
 
 ```bash
-npm run deploy:pve -- <IP-des-Proxmox-Hosts>
+npm run deploy:pve -- <proxmox-host-ip> CREATE=1
 ```
 
-Nur das Paket bauen:
+Later updates without `CREATE=1` only update the existing container and never create a new one.
+
+To only build the package:
 
 ```bash
 npm run package:web
 ```
 
-Das erzeugt `release/dawntune-web-<version>.tar.gz` mit der gebauten App und `install.sh`. Das Skript richtet in einem
-Debian-/Ubuntu-Container Caddy mit **HTTPS** ein (interne CA; WebHID funktioniert nur über HTTPS). Schritt-für-Schritt-Anleitung
-für Container, Installation, CA-Import unter Windows und Betrieb hinter einem vorhandenen Reverse-Proxy:
-[`deploy/lxc/README.md`](deploy/lxc/README.md).
+This produces `release/dawntune-web-<version>.tar.gz` with the built app and `install.sh`. The script sets up Caddy with **HTTPS** (internal CA) in a Debian/Ubuntu container, because WebHID only works over HTTPS. The step-by-step guide covers the container, installation, importing the CA on Windows, and running behind an existing reverse proxy: [`deploy/lxc/README.md`](deploy/lxc/README.md).
 
-### Als App installieren (PWA)
+### Install as an app (PWA)
 
 ```bash
 npm run build
@@ -66,67 +71,81 @@ npm run build
 npx serve dist
 ```
 
-Die angezeigte `localhost`-Adresse in Chrome/Edge öffnen und über das Installieren-Symbol in der Adressleiste installieren. DawnTune startet dann in einem eigenen Fenster und funktioniert offline.
+Open the printed `localhost` address in Chrome/Edge and install it via the install icon in the address bar. DawnTune then runs in its own window and works offline.
 
-### Bedienung
+### Controls
 
-| Taste | Funktion |
+| Key | Action |
 |---|---|
-| `/` | Suche |
-| `Enter` | Profil wählen und senden |
-| `1`–`8` | Band wählen |
-| `←` `→` | Frequenz (mit `Shift` grob) |
-| `↑` `↓` | Gain ±0,1 dB (mit `Shift` ±1 dB) |
-| `[` `]` / Mausrad am Bandpunkt | Q |
-| `Strg+Z` / `Strg+Y` | Rückgängig / Wiederholen |
-| `Strg+S` | Senden |
+| `/` | Search |
+| `Enter` | Select and send profile |
+| `1`–`8` | Select band |
+| `←` `→` | Frequency (`Shift` = coarse) |
+| `↑` `↓` | Gain ±0.1 dB (`Shift` = ±1 dB) |
+| `[` `]` / mouse wheel on a band point | Q |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
+| `Ctrl+S` | Send |
 
-Bandpunkte lassen sich in der Kurve ziehen (Frequenz/Gain); auf Touch ändert ein Zwei-Finger-Pinch das Q. Unter **Importieren** liest die App AutoEq-CSV, squig.link- und REW-Exporte (als Target oder Messung), GraphicEQ sowie PEQ-Dateien (AutoEq `ParametricEQ.txt`, Equalizer APO, JSON). Mehr als 8 Filter werden auf 8 neu gefittet. **Backup** sichert eigene Profile und Targets als eine JSON-Datei. Das Debug-Panel (⌗) zeigt jeden gesendeten und empfangenen Frame als Hexlog.
+You can drag band points in the curve (frequency/gain); on touch screens a two-finger pinch changes Q.
+
+**Import** reads:
+
+- AutoEq CSV, squig.link and REW exports (as a target or as a measurement);
+- GraphicEQ files;
+- PEQ files: AutoEq `ParametricEQ.txt`, Equalizer APO and JSON.
+
+More than 8 filters are refitted to 8. **Backup** saves custom profiles and targets as one JSON file. The debug panel (⌗) shows every frame sent and received as a hex log.
 
 ---
 
-## Android: APK installieren
+## Android
 
-1. `DawnTune-release.apk` aufs Handy kopieren (oder per `adb install DawnTune-release.apk`).
-2. Installation aus unbekannten Quellen für den Dateimanager bzw. Browser erlauben und die APK öffnen.
-3. Dawn Pro 2 einstecken. Android fragt, ob DawnTune geöffnet werden soll: **„Immer für dieses Gerät verwenden“** anhaken und bestätigen. Danach öffnet das Einstecken die App ohne Dialog, und sie liest sofort das aktive Profil.
+### Installing the APK
 
-Solange die App im Vordergrund ist, belegt sie das HID-Interface; die Lautstärketasten am Dongle wirken dann nicht. Im Hintergrund gibt die App das Interface frei.
+1. Copy the APK to your phone, or run `adb install DawnTune-release.apk`.
+2. Allow installing from unknown sources for your file manager or browser, then open the APK.
+3. Plug in the Dawn Pro 2. Android asks whether to open DawnTune: tick **"Always use for this device"** and confirm. From then on, plugging in the dongle opens the app without a dialog, and it reads the active profile right away.
 
-### APK selbst bauen
+While the app is in the foreground it claims the HID interface, so the dongle's volume buttons don't work. In the background the app releases the interface.
 
-Voraussetzungen: JDK 21, Android SDK (`platforms/android-36`, `build-tools/35.0.0`, `platform-tools`), `android/local.properties` mit `sdk.dir=…`.
+### Building the APK yourself
 
-Einmalig einen Signaturschlüssel anlegen (Passwort selbst wählen und gut aufbewahren; ohne denselben Schlüssel lassen sich spätere Versionen nicht über die alte installieren):
+Requirements:
+
+- JDK 21;
+- Android SDK with `platforms/android-36`, `build-tools/35.0.0` and `platform-tools`;
+- `android/local.properties` containing `sdk.dir=…`.
+
+Create a signing key once. Choose your own password and keep it safe: later versions can only be installed over the old one if they are signed with the same key.
 
 ```bash
 keytool -genkeypair -v -keystore android/dawntune-release.jks -alias dawntune -keyalg RSA -keysize 4096 -validity 10000
 ```
 
-Dann `android/keystore.properties` anlegen (nicht einchecken; ist in `.gitignore`):
+Then create `android/keystore.properties`. **Never commit it.** It is in `.gitignore`, along with `*.jks` and `*.keystore`.
 
 ```properties
 storeFile=dawntune-release.jks
-storePassword=DEIN_PASSWORT
+storePassword=YOUR_PASSWORD
 keyAlias=dawntune
-keyPassword=DEIN_PASSWORT
+keyPassword=YOUR_PASSWORD
 ```
 
-Bauen:
+Build:
 
 ```bash
 npm run android:release
 ```
 
-Ergebnis: `android/app/build/outputs/apk/release/app-release.apk`. Ohne `keystore.properties` entsteht eine unsignierte APK, die sich nicht installieren lässt; zum Testen reicht dann `cd android && gradlew assembleDebug`.
+The result is `android/app/build/outputs/apk/release/app-release.apk`. Without `keystore.properties` you get an unsigned APK that cannot be installed; for testing, `cd android && gradlew assembleDebug` is enough.
 
-Gerät direkt vom PC prüfen (Dongle am PC, schreibt Testprofile und stellt danach den Ausgangszustand byte-genau wieder her):
+To test the device directly from your PC (dongle plugged into the PC), run the command below. It writes test profiles and then restores the original state byte for byte.
 
 ```bash
 npx tsx tools/device-cli.ts selftest
 ```
 
-Kotlin-Unit-Tests (gemeinsame Testvektoren mit der Web-App):
+Kotlin unit tests (they share test vectors with the web app):
 
 ```bash
 npm run android:test
@@ -134,7 +153,7 @@ npm run android:test
 
 ---
 
-## Entwicklung
+## Development
 
 ```bash
 npm test
@@ -148,24 +167,36 @@ npm run check
 npm run lint
 ```
 
-| Ordner | Inhalt |
+| Folder | Contents |
 |---|---|
-| `src/core` | Protokoll-Codec, Allowlist, Biquad-Mathematik |
-| `src/transport` | `HidTransport`-Interface; WebHID, Android, Mock |
-| `src/device` | Session (Queue, Request/Reply, Write mit Read-back), Verbindung, Hexlog |
-| `src/opt` | 8-Filter-Optimierer (Web Worker) |
-| `src/db`, `public/db` | Profil-DB: Laden, Suche, erzeugte Daten |
-| `src/io` | Import von Kurven und PEQ-Dateien |
-| `src/ui`, `src/app` | Oberfläche und App-Zustand |
-| `android/` | Capacitor-Projekt, `usb/UsbHidPlugin.kt`, `usb/DawnAllowlist.kt` |
-| `tools/build-profiles.py` | Profil-Pipeline |
-| `tools/device-cli.ts` | Gerät direkt vom PC testen (node-hid, gleiche Session und Allowlist): `info`, `read`, `backup`, `restore`, `write-test`, `pregain`, `monitor` |
-| `research/device-runs` | Logs und Backup der Gerätetests vom 14.11.2026 |
-| `tests/vectors` | Testvektoren (Hub-Mitschnitt, Read-Log, Allowlist) für TS und Kotlin |
+| `src/core` | Protocol codec, allowlist, biquad math |
+| `src/transport` | `HidTransport` interface; WebHID, Android, mock |
+| `src/device` | Session (queue, request/reply, write with read-back), connection, hex log |
+| `src/opt` | 8-filter optimizer (web worker) |
+| `src/db`, `public/db` | Profile DB: loading, search, generated data |
+| `src/io` | Import of curves and PEQ files |
+| `src/ui`, `src/app` | UI and app state |
+| `src/i18n` | Translations (`en.ts` is the reference, `de.ts`) |
+| `android/` | Capacitor project, `usb/UsbHidPlugin.kt`, `usb/DawnAllowlist.kt` |
+| `tools/build-profiles.py` | Profile pipeline |
+| `tools/device-cli.ts` | Test the device directly from a PC (node-hid, same session and allowlist): `info`, `read`, `backup`, `restore`, `write-test`, `pregain`, `monitor` |
+| `deploy/lxc` | Self-hosting scripts (Caddy in an LXC container) |
+| `research/device-runs` | Logs and backup from the device tests |
+| `tests/vectors` | Test vectors (Hub capture, read log, allowlist) shared by TS and Kotlin |
+| `docs/` | Original specification and development log (German) |
 
-### Profil-DB neu erzeugen
+### Adding a language
 
-Braucht AutoEq als Referenz in `ref/AutoEq` (Sparse-Checkout `measurements targets autoeq dbtools` plus `results/crinacle/**/*GraphicEQ.txt`) und eine Python-Umgebung mit numpy, scipy, matplotlib, pillow, tabulate, pyyaml, tqdm:
+1. Copy `src/i18n/de.ts` to e.g. `fr.ts`. It is typed as `Record<MessageKey, string>`, so the compiler reports missing keys.
+2. Translate the strings. `{name}`-style placeholders must stay as they are.
+3. Register the language in `src/i18n/index.svelte.ts` (`Lang`, `LANGS`, `DICTS`).
+
+### Regenerating the profile DB
+
+You need:
+
+- AutoEq as a reference checkout in `ref/AutoEq`: a sparse checkout of `measurements targets autoeq dbtools`, plus `results/crinacle/**/*GraphicEQ.txt`;
+- a Python environment with numpy, scipy, matplotlib, pillow, tabulate, pyyaml and tqdm.
 
 ```bash
 python -m venv tools/.venv
@@ -179,16 +210,27 @@ tools/.venv/Scripts/python -m pip install numpy scipy matplotlib pillow tabulate
 tools/.venv/Scripts/python tools/build-profiles.py
 ```
 
-Dauer etwa 2 Minuten. Details und Abweichungen von AutoEq stehen in `PLAN.md`.
+This takes about 2 minutes. Details and deviations from AutoEq are in [`docs/PLAN.md`](docs/PLAN.md).
 
 ---
 
-## Sicherheit
+## Safety
 
-- Jeder Frame passiert vor dem Senden eine **Allowlist** (`src/core/allowlist.ts`, auf Android zusätzlich `DawnAllowlist.kt`). Flash löschen (`01 05`), Firmware (`01 FF`), Flash-Reset (`01 17`), Offset-Save (`01 04`) und Report `0x54` sind namentlich gesperrt.
-- Geschrieben wird nur auf EQ-Index 7 oder 9 (Custom-PEQ). Auf einem Werkspreset sendet die App nichts.
-- Nach jedem Write werden alle 8 Bänder zurückgelesen und Byte für Byte verglichen.
+The app talks to real hardware, so every frame is guarded. See also [`SECURITY.md`](SECURITY.md).
 
-## Lizenz und Quellen
+- Every frame passes an **allowlist** before it is sent (`src/core/allowlist.ts`; on Android also `DawnAllowlist.kt`). Flash erase (`01 05`), firmware (`01 FF`), flash reset (`01 17`), offset save (`01 04`) and report `0x54` are blocked by name.
+- Writes only go to EQ index 7 or 9 (custom PEQ). On a factory preset the app sends nothing.
+- After every write all 8 bands are read back and compared byte for byte.
 
-Apache-2.0, siehe `LICENSE`, `NOTICE` und `THIRD_PARTY_NOTICES.md`. Protokoll und Testvektoren basieren auf [Contour](https://github.com/Chronosauros/contour) (Apache-2.0) und [devicePEQ](https://github.com/jeromeof/devicePEQ) (0BSD), die Profil-Datenbank auf [AutoEq](https://github.com/jaakkopasanen/AutoEq) (MIT). Moondrop und Dawn Pro 2 sind Marken ihrer Inhaber; DawnTune ist inoffiziell.
+## Contributing
+
+Issues and pull requests are welcome; see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## License and sources
+
+Apache-2.0, see `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md`. The protocol and test vectors are based on these projects:
+
+- [Contour](https://github.com/Chronosauros/contour) (Apache-2.0);
+- [devicePEQ](https://github.com/jeromeof/devicePEQ) (0BSD).
+
+The profile database comes from [AutoEq](https://github.com/jaakkopasanen/AutoEq) (MIT). Moondrop and Dawn Pro 2 are trademarks of their respective owners; DawnTune is unofficial.

@@ -1,14 +1,14 @@
 /**
- * Simulierter Dawn Pro 2 (nach Contours `FakeDawn`, Verhalten des Testgeräts FW 1.5):
- * Bänke 7, 9 und Werkspreset 3; ignoriert den Index-Switch und speichert Bandframes in die AKTIVE Bank.
- * Startzustand von Bank 9 = echter Read-Log (Contour). Jeder Frame läuft durch dieselbe Allowlist wie am Gerät.
+ * Simulated Dawn Pro 2 (after Contour's `FakeDawn`, behavior of the FW 1.5 test device):
+ * banks 7, 9 and factory preset 3; ignores the index switch and stores band frames in the ACTIVE bank.
+ * Initial state of bank 9 = real read log (Contour). Every frame goes through the same allowlist as on the device.
  */
 import { DAWN_PRO_2 } from '../core/device';
 import { fromHex, s16le } from '../core/num';
 import { guardAndPad } from './guard';
 import type { DeviceInfo, HidTransport, ReportListener } from './types';
 
-/** Bank 9 des Testgeräts (Read-Log 21.10.2026, Contour), ohne Report-ID. */
+/** Bank 9 of the test device (read log 21.10.2026, Contour), without report ID. */
 const SEED_BANK_9 = [
   '80 09 18 00 00 00 00 00 00 00 40 ab 55 1e 80 83 b1 e1 3f 55 aa e1 7f 7d 4e 1e c0 14 00 b5 00 00 00 02 00 09',
   '80 09 18 00 01 00 00 00 00 00 40 f1 00 5b 80 90 3f a5 3f 0f ff a4 7f 70 c0 5a c0 3c 00 b5 00 00 00 02 00 09',
@@ -21,15 +21,15 @@ const SEED_BANK_9 = [
 ];
 
 export interface MockOptions {
-  /** Aktiver EQ-Index beim Start (9 = Testgerät, 3 = Werkspreset). */
+  /** Active EQ index at start (9 = test device, 3 = factory preset). */
   index?: number;
-  /** Gerät folgt dem Index-Switch (Default false wie das Testgerät). */
+  /** Device follows the index switch (default false, like the test device). */
   followsSelect?: boolean;
-  /** Gerät speichert keine Bandframes (Fehlerfall). */
+  /** Device does not store band frames (failure case). */
   ignoreBands?: boolean;
-  /** Antwortet nicht auf 0x23 (Pre-Gain-Layout unbewiesen). */
+  /** Does not reply to 0x23 (pre-gain layout unproven). */
   noPreGainReply?: boolean;
-  /** Antwortlatenz in ms (echtes Gerät: 4–8 ms). */
+  /** Reply latency in ms (real device: 4–8 ms). */
   latencyMs?: number;
   globalGainRaw?: number;
   preGainRaw?: number;
@@ -48,7 +48,7 @@ export class MockTransport implements HidTransport {
   index: number;
   globalGainRaw: number;
   preGainRaw: number;
-  /** Alle gesendeten (gepolsterten) Frames, für Tests. */
+  /** All sent (padded) frames, for tests. */
   readonly sent: Uint8Array[] = [];
   saves = 0;
   private listeners = new Set<ReportListener>();
@@ -72,7 +72,7 @@ export class MockTransport implements HidTransport {
   }
 
   async send(reportId: number, payload: Uint8Array): Promise<void> {
-    if (!this.opened) throw new Error('Mock nicht geöffnet');
+    if (!this.opened) throw new Error('Mock not opened');
     const p = guardAndPad(reportId, payload);
     this.sent.push(p);
     if (p[0] === 0x01) this.applyWrite(p);
@@ -114,15 +114,15 @@ export class MockTransport implements HidTransport {
       case 0x03: out[2] = 2; out[3] = this.globalGainRaw & 255; out[4] = (this.globalGainRaw >> 8) & 255; break;
       case 0x23:
         if (this.opts.noPreGainReply) return;
-        out[2] = 2; out[3] = this.preGainRaw & 255; out[4] = (this.preGainRaw >> 8) & 255; break; // SYNTHETISCH
-      case 0x0c: out.set([0x03, 0x31, 0x2e, 0x35], 2); break; // SYNTHETISCH: "1.5"
+        out[2] = 2; out[3] = this.preGainRaw & 255; out[4] = (this.preGainRaw >> 8) & 255; break; // SYNTHETIC
+      case 0x0c: out.set([0x03, 0x31, 0x2e, 0x35], 2); break; // SYNTHETIC: "1.5"
       default: return;
     }
     const delay = this.opts.latencyMs ?? 5;
     setTimeout(() => { for (const l of this.listeners) l(DAWN_PRO_2.reportId, out); }, delay);
   }
 
-  /** Simuliert die Tastenkombi / Werkspreset-Wechsel. */
+  /** Simulates the button combo / factory preset switch. */
   setIndex(i: number): void { this.index = i; }
 }
 
