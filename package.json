@@ -1,7 +1,7 @@
 {
   "name": "dawntune",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Local EQ controller for the Moondrop Dawn Pro 2 (WebHID + Android)",
   "license": "Apache-2.0",
   "type": "module",

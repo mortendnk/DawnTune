@@ -153,6 +153,8 @@ Referenzen liegen in `./ref` (nicht im Build, per `.gitignore` ausgeschlossen). 
 - [x] Öffentliches Repo: Code/Doku auf Englisch, Oberfläche EN/DE (`src/i18n`), CONTRIBUTING/SECURITY
 - [x] Update wie bei TouchHub: Einzeiler in der Proxmox-Shell lädt das GitHub-Release (`dawntune-web.tar.gz`, SHA-256, sigstore), `install.sh` merkt sich Modus/Port/Hosts; Release-Workflow bei Tag `v*`, CI-Workflow
 - Version 1.1.0 (Android versionCode 3)
+- [x] 1.1.1: Erkennung des HTTP-Modus alter Installationen sprachunabhängig (Header war vor 1.1.0 deutsch; 1.1.0 hatte Container auf HTTPS umgestellt)
+- Version 1.1.1 (Android versionCode 4)
 
 ## Risiken
 | Risiko | Gegenmaßnahme |
