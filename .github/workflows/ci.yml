@@ -29,6 +29,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      # The Capacitor Gradle modules live in node_modules; cap sync also copies the web build into the app.
+      - run: npm ci && npm run android:sync
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
