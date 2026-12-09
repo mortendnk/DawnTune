@@ -45,13 +45,15 @@ No device at hand? **"Mock"** starts a simulated device.
 
 ### Self-hosting on a home server (Proxmox LXC)
 
-One command from your PC builds the app, copies it to the host and creates the container. Run it once with `CREATE=1`:
+In the Proxmox shell (web UI → node → **Shell**), the first time:
 
 ```bash
-npm run deploy:pve -- <proxmox-host-ip> CREATE=1
+CREATE=1 bash -c "$(curl -fsSL https://raw.githubusercontent.com/mortendnk/DawnTune/main/deploy/lxc/pve-deploy.sh)"
 ```
 
-Later updates without `CREATE=1` only update the existing container and never create a new one.
+To update, run the same line without `CREATE=1`. It downloads the latest release, checks its checksum and updates the
+existing container, keeping its mode (HTTPS or HTTP behind a reverse proxy). Without `CREATE=1` it never creates a
+container. From a PC with the source code, `npm run deploy:pve -- <proxmox-host-ip>` does the same with a local build.
 
 To only build the package:
 

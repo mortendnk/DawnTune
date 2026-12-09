@@ -4,6 +4,7 @@
 //   npm run deploy:pve -- 192.168.1.10 CREATE=1        (first time: create the container)
 //   npm run deploy:pve -- 192.168.1.10 CTID=123 DAWNTUNE_HOSTS="example.lan 192.168.1.50"
 //
+// Alternative without a PC: run the one-liner from deploy/lxc/README.md in the Proxmox shell (downloads the release).
 // Uses ssh/scp (Windows OpenSSH). Without an SSH key, ssh asks for the host's root password (twice: copy, run).
 import { execFileSync, execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -39,5 +40,5 @@ run('scp', ['-o', 'ConnectTimeout=10', `release/dawntune-web-${version}.tar.gz`,
 
 console.log('==> Running on the Proxmox host');
 const env = vars.map((v) => { const i = v.indexOf('='); return `${v.slice(0, i)}='${v.slice(i + 1).replace(/'/g, `'\\''`)}'`; }).join(' ');
-run('ssh', ['-t', '-o', 'ConnectTimeout=10', target, `${env} bash /root/pve-deploy.sh`.trim()],
+run('ssh', ['-t', '-o', 'ConnectTimeout=10', target, `${env} DAWNTUNE_BUNDLE=/root/dawntune-web-${version}.tar.gz bash /root/pve-deploy.sh`.trim()],
   'installation on the Proxmox host; see the message above.');

@@ -41,13 +41,16 @@ Ohne Gerät: **„Mock“** startet ein simuliertes Gerät. Die Oberfläche gibt
 
 ### Auf einem Heimserver betreiben (Proxmox-LXC)
 
-Ein Befehl vom PC (baut, kopiert, legt den Container an bzw. aktualisiert ihn):
+In der Proxmox-Shell (Weboberfläche → Node → **Shell**), beim ersten Mal:
 
 ```bash
-npm run deploy:pve -- <IP-des-Proxmox-Hosts> CREATE=1
+CREATE=1 bash -c "$(curl -fsSL https://raw.githubusercontent.com/mortendnk/DawnTune/main/deploy/lxc/pve-deploy.sh)"
 ```
 
-Spätere Updates ohne `CREATE=1`; dann wird nur der vorhandene Container aktualisiert.
+Für Updates dieselbe Zeile ohne `CREATE=1`. Sie lädt das neueste Release, prüft die Prüfsumme und aktualisiert den
+vorhandenen Container; der Modus (HTTPS oder HTTP hinter einem Reverse-Proxy) bleibt erhalten. Ohne `CREATE=1` legt sie
+nie einen Container an. Vom PC mit Quellcode macht `npm run deploy:pve -- <IP-des-Proxmox-Hosts>` dasselbe mit einem
+lokalen Build.
 
 Nur das Paket bauen:
 

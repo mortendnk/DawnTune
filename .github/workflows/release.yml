@@ -1,0 +1,103 @@
+name: release
+
+# Push a tag like v1.1.0 (matching "version" in package.json) to publish a release:
+#   dawntune-web.tar.gz (+ .sha256, .sigstore.json)  web package used by deploy/lxc/pve-deploy.sh
+#   pve-deploy.sh                                    Proxmox installer/updater
+#   dawntune-android-<tag>.apk                       only if the signing secrets are set (see below)
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  id-token: write   # keyless signing with sigstore
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: version matches the tag
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME does not match package.json version $v"; exit 1; }
+      - run: npm run check
+      - run: npm test
+      - name: web package
+        run: |
+          set -euo pipefail
+          npm run package:web
+          v="$(node -p "require('./package.json').version")"
+          mkdir -p out
+          cp "release/dawntune-web-$v.tar.gz" out/dawntune-web.tar.gz
+          (cd out && sha256sum dawntune-web.tar.gz > dawntune-web.tar.gz.sha256)
+          cp deploy/lxc/pve-deploy.sh out/
+      - uses: sigstore/cosign-installer@v3
+      - name: sign (keyless)
+        run: cosign sign-blob --yes --bundle out/dawntune-web.tar.gz.sigstore.json out/dawntune-web.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: out/*
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: release APK
+        env:
+          # Repository secrets: the base64 of android/dawntune-release.jks and its passwords.
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          # Without the signing key an APK could not be installed over an existing one: the release then has none.
+          if [ -z "${KEYSTORE_BASE64:-}" ]; then
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set, the release has no APK"
+            exit 0
+          fi
+          npm ci
+          npm run android:sync
+          cd android
+          echo "$KEYSTORE_BASE64" | base64 -d > dawntune-release.jks
+          printf 'storeFile=dawntune-release.jks\nstorePassword=%s\nkeyAlias=dawntune\nkeyPassword=%s\n' \
+            "$KEYSTORE_PASSWORD" "${KEY_PASSWORD:-$KEYSTORE_PASSWORD}" > keystore.properties
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest assembleRelease
+          mkdir -p ../out
+          cp app/build/outputs/apk/release/app-release.apk "../out/dawntune-android-${GITHUB_REF_NAME}.apk"
+          rm -f dawntune-release.jks keystore.properties
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out/*.apk
+          if-no-files-found: ignore
+
+  publish:
+    needs: [web, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "DawnTune $GITHUB_REF_NAME" --generate-notes

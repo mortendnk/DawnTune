@@ -1,8 +1,17 @@
 #!/usr/bin/env bash
-# Install or update DawnTune on a Proxmox VE host (runs on the PVE host as root).
+# Install or update DawnTune on a Proxmox VE host. Run it as root in the Proxmox shell:
 #
-# Expects the package /root/dawntune-web-<version>.tar.gz (the newest version is used).
-#  - Updates the existing DawnTune container (remembered ID from /root/.dawntune-ctid, otherwise hostname "dawntune").
+#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/mortendnk/DawnTune/main/deploy/lxc/pve-deploy.sh)"
+#
+# The first time, allow it to create the container:
+#
+#   CREATE=1 bash -c "$(curl -fsSL https://raw.githubusercontent.com/mortendnk/DawnTune/main/deploy/lxc/pve-deploy.sh)"
+#
+# What it does:
+#  - Downloads the latest web package from the GitHub releases and checks its SHA-256 checksum (and its sigstore
+#    signature if cosign is installed). With DAWNTUNE_BUNDLE=/path/to/dawntune-web-*.tar.gz a local package is used.
+#  - Updates the existing DawnTune container (remembered ID from /root/.dawntune-ctid, otherwise hostname "dawntune" or
+#    "dawntune.<domain>"). Mode (https/http), port and explicitly given host names of the last installation are kept.
 #  - Creates a new one ONLY with CREATE=1: Debian 12, unprivileged, 1 core, 256 MB RAM, 2 GB disk, DHCP, autostart.
 #    Without CREATE=1 and without a found container the script aborts instead of creating anything.
 #
@@ -13,19 +22,49 @@
 #   BRIDGE=vmbr0                network bridge
 #   NET="ip=192.168.1.50/24,gw=192.168.1.1"   instead of DHCP
 #   DAWNTUNE_HOSTS="example.lan 192.168.1.50" names/IPs for the certificate (default: IP + hostname of the container)
-#   DAWNTUNE_MODE=http          HTTP only on port 8080 (behind an existing reverse proxy with HTTPS)
+#   DAWNTUNE_MODE=http          HTTP only (behind an existing reverse proxy with HTTPS); DAWNTUNE_PORT=8080
+#   DAWNTUNE_VERSION=v1.1.0     a specific release instead of the latest
+#   DAWNTUNE_BUNDLE=/root/dawntune-web-1.1.0.tar.gz   local package instead of a download
 set -euo pipefail
 
 NAME=dawntune
 BRIDGE="${BRIDGE:-vmbr0}"
 NET="${NET:-ip=dhcp}"
+REPO="${DAWNTUNE_REPO:-mortendnk/DawnTune}"
+VERSION="${DAWNTUNE_VERSION:-latest}"
+BUNDLE="${DAWNTUNE_BUNDLE:-}"
 
 command -v pct >/dev/null || { echo "Not a Proxmox host (pct missing). This script runs on the PVE host."; exit 1; }
 [ "$(id -u)" -eq 0 ] || { echo "Please run as root."; exit 1; }
 
-PKG="$(ls -1 /root/dawntune-web-*.tar.gz 2>/dev/null | sort -V | tail -1 || true)"
-[ -n "$PKG" ] || { echo "Package /root/dawntune-web-*.tar.gz not found."; exit 1; }
-echo "==> Package: $PKG"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+PKG="$WORK/dawntune-web.tar.gz"
+
+if [ -n "$BUNDLE" ]; then
+  [ -f "$BUNDLE" ] || { echo "Package $BUNDLE not found."; exit 1; }
+  cp "$BUNDLE" "$PKG"
+  echo "==> Local package: $BUNDLE"
+else
+  if [ "$VERSION" = latest ]; then base="https://github.com/$REPO/releases/latest/download"
+  else base="https://github.com/$REPO/releases/download/$VERSION"; fi
+  echo "==> Downloading dawntune-web.tar.gz from $base"
+  curl -fsSL "$base/dawntune-web.tar.gz" -o "$PKG" || { echo "Download failed: $base/dawntune-web.tar.gz"; exit 1; }
+  curl -fsSL "$base/dawntune-web.tar.gz.sha256" -o "$WORK/sha256" || { echo "Download failed: $base/dawntune-web.tar.gz.sha256"; exit 1; }
+  (cd "$WORK" && awk '{print $1"  dawntune-web.tar.gz"}' sha256 | sha256sum -c --quiet -) || { echo "Checksum mismatch, nothing changed."; exit 1; }
+  echo "    checksum ok"
+  # Releases are signed keyless by the GitHub release workflow (sigstore).
+  if command -v cosign >/dev/null && curl -fsSL "$base/dawntune-web.tar.gz.sigstore.json" -o "$WORK/sig.json" 2>/dev/null; then
+    cosign verify-blob --bundle "$WORK/sig.json" \
+      --certificate-identity-regexp "^https://github.com/$REPO/" \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com "$PKG" >/dev/null 2>&1 \
+      || { echo "Signature check failed, nothing changed."; exit 1; }
+    echo "    signature ok"
+  fi
+fi
+tar -xzOf "$PKG" dawntune-web/www/index.html >/dev/null 2>&1 || { echo "The package is not a DawnTune web package."; exit 1; }
+PKG_VERSION="$(tar -xzOf "$PKG" dawntune-web/VERSION 2>/dev/null || echo '?')"
+echo "    version $PKG_VERSION"
 
 STATE=/root/.dawntune-ctid
 
@@ -107,8 +146,10 @@ echo "    IP: $IP"
 echo "==> Installing in the container"
 pct push "$CTID" "$PKG" /root/dawntune-web.tar.gz
 pct exec "$CTID" -- env LANG=C.UTF-8 LC_ALL=C.UTF-8 \
-  DAWNTUNE_HOSTS="${DAWNTUNE_HOSTS:-}" DAWNTUNE_MODE="${DAWNTUNE_MODE:-https}" DAWNTUNE_PORT="${DAWNTUNE_PORT:-8080}" \
+  DAWNTUNE_HOSTS="${DAWNTUNE_HOSTS:-}" DAWNTUNE_MODE="${DAWNTUNE_MODE:-}" DAWNTUNE_PORT="${DAWNTUNE_PORT:-}" \
   bash -c 'set -e; cd /root && rm -rf dawntune-web && tar xzf dawntune-web.tar.gz && bash dawntune-web/install.sh'
 
+pct exec "$CTID" -- rm -f /root/dawntune-web.tar.gz
+
 echo "$CTID" > "$STATE"
-echo "(Container ID $CTID remembered in $STATE)"
+echo "(Container ID $CTID remembered in $STATE; DawnTune $PKG_VERSION installed)"

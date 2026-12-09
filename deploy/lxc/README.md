@@ -3,9 +3,32 @@
 This package contains the built web app (`www/`) and `install.sh`. The script sets up **Caddy** with **HTTPS**.
 HTTPS is mandatory: Chrome and Edge only allow access to the dongle (WebHID) over HTTPS or on `localhost`.
 
-## Quick way: one command from your PC (in the project folder)
+## Quickest way: one command in the Proxmox shell
 
-The first time, this creates the container:
+Open the shell of your Proxmox node (web UI → node → **Shell**) and run, the first time:
+
+```bash
+CREATE=1 bash -c "$(curl -fsSL https://raw.githubusercontent.com/mortendnk/DawnTune/main/deploy/lxc/pve-deploy.sh)"
+```
+
+To **update** later, run the same line without `CREATE=1`:
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/mortendnk/DawnTune/main/deploy/lxc/pve-deploy.sh)"
+```
+
+The script downloads the latest release (`dawntune-web.tar.gz`) from GitHub and checks its SHA-256 checksum, plus its
+signature if `cosign` is installed. Then it updates the existing DawnTune container. Without `CREATE=1` it never creates
+a container: if it finds none, it stops and changes nothing.
+
+Updates keep the settings of the last installation: mode (`https` or `http`), port and explicitly given host names.
+A container behind a reverse proxy therefore stays in HTTP mode. To change a setting, pass it once, e.g.
+`DAWNTUNE_MODE=http DAWNTUNE_PORT=8080 bash -c "$(curl …)"`. The other options below work the same way, and
+`DAWNTUNE_VERSION=v1.1.0` installs a specific release.
+
+## Alternative: one command from your PC (in the project folder)
+
+This builds the package from your working copy instead of downloading a release. The first time, this creates the container:
 
 ```bash
 npm run deploy:pve -- <proxmox-host-ip> CREATE=1
@@ -91,7 +114,9 @@ You can install DawnTune as an app via the install icon in the address bar (own 
 
 ## Updating
 
-Copy the new package in and run `install.sh` again (step 2). The web files are replaced; the CA stays.
+Easiest: the Proxmox shell one-liner above. Manually: copy the new package in and run `install.sh` again (step 2).
+The web files are replaced; the CA, the mode, the port and given host names stay (`/etc/dawntune/install.env`).
+The installed version is in `/etc/dawntune/VERSION`.
 
 ## Behind an existing reverse proxy (e.g. Nginx Proxy Manager)
 
